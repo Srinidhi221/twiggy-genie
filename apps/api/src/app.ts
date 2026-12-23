@@ -5,10 +5,12 @@ import { ZodError } from 'zod';
 import { DEFAULT_LOCATIONS } from './locations.js';
 import { authMiddleware, signToken, type AuthenticatedRequest } from './auth.js';
 import { userRepository } from './repository.js';
+import { commerceRepository } from './commerce-repository.js';
+import { commerceErrorHandler, commerceRouter } from './commerce-routes.js';
 import { evalTokenSchema, loginSchema, profilePatchSchema, signupSchema } from './validation.js';
 import type { Profile, UserRepository } from './types.js';
 
-export type AppOptions = { repository?: UserRepository; jwtSecret?: string };
+export type AppOptions = { repository?: UserRepository; jwtSecret?: string; commerceRepository?: Parameters<typeof commerceRouter>[0] };
 
 function publicUser(user: { id: string; email: string; profile: Profile }) {
   return { id: user.id, email: user.email, ...user.profile };
@@ -20,6 +22,7 @@ function parseBody<T>(schema: { parse(input: unknown): T }, body: unknown): T {
 
 export function createApp(options: AppOptions = {}) {
   const repository = options.repository ?? userRepository;
+  const commerce = options.commerceRepository ?? commerceRepository;
   const jwtSecret = options.jwtSecret ?? process.env.JWT_SECRET;
   if (!jwtSecret || jwtSecret.length < 16) throw new Error('JWT_SECRET must be at least 16 characters');
 
@@ -96,6 +99,9 @@ export function createApp(options: AppOptions = {}) {
       res.status(201).json({ token: signToken(user.id, jwtSecret) });
     } catch (error) { next(error); }
   });
+
+  app.use('/api', commerceRouter(commerce, repository, jwtSecret));
+  app.use(commerceErrorHandler);
 
   app.use((error: unknown, _req: Request, res: Response, _next: unknown) => {
     if (error instanceof ZodError) {
