@@ -1,0 +1,5 @@
+{
+  "/api/profile/route": "app/api/profile/route.js",
+  "/api/cart/route": "app/api/cart/route.js",
+  "/page": "app/page.js"
+}
