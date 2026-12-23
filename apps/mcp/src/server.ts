@@ -20,7 +20,7 @@ const searchOutput = z.object({ restaurants: z.array(restaurantOutput), dishes: 
 const menuOutput = z.object({ restaurant: restaurantOutput.omit({ etaMinutes: true, minPrice: true }), dishes: z.array(dishOutput.omit({ restaurantName: true })) });
 const cartSchema = z.object({ id: z.string(), userId: z.string(), restaurantId: z.string(), items: z.array(z.object({ id: z.string(), dishId: z.string(), quantity: z.number(), unitPrice: z.number() })) });
 const cartOutput = z.object({ cart: cartSchema.nullable() });
-const previewOutput = z.object({ confirmationId: z.string(), total: z.number(), expiresAt: z.date(), requiresExtraConfirmation: z.boolean(), user: z.object({ id: z.string() }) });
+const previewOutput = z.object({ confirmationId: z.string(), total: z.number(), expiresAt: z.string(), requiresExtraConfirmation: z.boolean(), user: z.object({ id: z.string() }) });
 const orderItemOutput = z.object({ id: z.string(), dishId: z.string(), quantity: z.number(), unitPrice: z.number(), status: z.enum(['PLACED', 'ACCEPTED', 'PREPARING', 'OUT_FOR_DELIVERY', 'DELIVERED', 'CANCELLED']) });
 const orderOutput = z.object({ id: z.string(), userId: z.string(), restaurantId: z.string(), status: z.enum(['PLACED', 'ACCEPTED', 'PREPARING', 'OUT_FOR_DELIVERY', 'DELIVERED', 'CANCELLED']), total: z.number(), address: z.string(), lat: z.number(), lng: z.number(), items: z.array(orderItemOutput) });
 
@@ -62,7 +62,10 @@ export function createMcpServer(userId: string, users: UserRepository, repositor
     description: 'Create a short-lived order confirmation for the current cart.',
     inputSchema: {},
     outputSchema: previewOutput.shape,
-  }, async () => run(() => commerce.previewOrder(userId)));
+  }, async () => run(async () => {
+    const preview = await commerce.previewOrder(userId);
+    return { ...preview, expiresAt: preview.expiresAt.toISOString() };
+  }));
 
   server.registerTool('place_order', {
     description: 'Place an order only with a valid, unused confirmation id from preview_order. Extra confirmation is required above Rs 2000.',
