@@ -35,6 +35,15 @@ export const commerceRepository: CommerceRepository = {
     if (existing) await db.update(cartItems).set({ quantity: existing.quantity + quantity, updatedAt: new Date() }).where(eq(cartItems.id, existing.id));
     else await db.insert(cartItems).values({ cartId, dishId, quantity, unitPrice });
   },
+  async setCartItemQuantity(cartId, dishId, quantity) {
+    const [existing] = await db.select().from(cartItems).where(and(eq(cartItems.cartId, cartId), eq(cartItems.dishId, dishId))).limit(1);
+    if (!existing) {
+      if (quantity > 0) throw new Error('Cart item not found');
+      return;
+    }
+    if (quantity === 0) await db.delete(cartItems).where(eq(cartItems.id, existing.id));
+    else await db.update(cartItems).set({ quantity, updatedAt: new Date() }).where(eq(cartItems.id, existing.id));
+  },
   async getOrderPreview(id) {
     const [row] = await db.select().from(orderPreviews).where(eq(orderPreviews.id, id)).limit(1);
     return row ? { id: row.id, userId: row.userId, cartSnapshot: row.cartSnapshot as OrderPreviewRecord['cartSnapshot'], total: row.total, expiresAt: row.expiresAt, usedAt: row.usedAt } : null;

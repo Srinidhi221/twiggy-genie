@@ -45,7 +45,8 @@ function commerce(): CommerceRepository & { restaurant: RestaurantRecord; dish: 
     async getRestaurant(id) { return id === restaurant.id ? restaurant : null; }, async getDish(id) { return dishes.find((item) => item.id === id) ?? null; },
     async getCart(userId) { return [...carts.values()].find((cart) => cart.userId === userId) ?? null; },
     async createCart(userId, restaurantId) { const cart = { id: randomUUID(), userId, restaurantId, items: [] }; carts.set(cart.id, cart); return cart; },
-    async addCartItem(cartId, dishId, quantity, unitPrice) { carts.get(cartId)!.items.push({ id: randomUUID(), dishId, quantity, unitPrice }); },
+    async addCartItem(cartId, dishId, quantity, unitPrice) { const cart = carts.get(cartId)!; const item = cart.items.find((entry) => entry.dishId === dishId); if (item) item.quantity += quantity; else cart.items.push({ id: randomUUID(), dishId, quantity, unitPrice }); },
+    async setCartItemQuantity(cartId, dishId, quantity) { const cart = carts.get(cartId)!; const item = cart.items.find((entry) => entry.dishId === dishId); if (item && quantity === 0) cart.items = cart.items.filter((entry) => entry !== item); else if (item) item.quantity = quantity; },
     async getOrderPreview(id) { return previews.get(id) ?? null; },
     async createOrderPreview(input) { const preview = { ...input, id: randomUUID() }; previews.set(preview.id, preview); return preview; },
     async useOrderPreview(id, usedAt) { previews.get(id)!.usedAt = usedAt; },
@@ -67,7 +68,7 @@ async function connectedClient() {
 test('registers all commerce tools and enforces preview before placing orders', async () => {
   const client = await connectedClient();
   const listed = await client.listTools();
-  assert.deepEqual(listed.tools.map((tool) => tool.name), ['search_restaurants', 'get_menu', 'add_to_cart', 'view_cart', 'preview_order', 'place_order', 'track_order', 'cancel_order']);
+  assert.deepEqual(listed.tools.map((tool) => tool.name), ['search_restaurants', 'get_menu', 'add_to_cart', 'view_cart', 'set_cart_item_quantity', 'preview_order', 'place_order', 'track_order', 'cancel_order']);
 
   const withoutPreview = await client.callTool({ name: 'place_order', arguments: { confirmationId: randomUUID() } });
   assert.equal(withoutPreview.isError, true);

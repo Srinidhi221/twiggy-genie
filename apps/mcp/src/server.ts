@@ -2,7 +2,7 @@ import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { z } from 'zod';
 import { CommerceError, CommerceService } from '../../api/src/commerce-service.js';
 import { commerceRepository } from '../../api/src/commerce-repository.js';
-import { searchQuerySchema, addCartItemSchema, placeOrderSchema } from '../../api/src/commerce-validation.js';
+import { searchQuerySchema, addCartItemSchema, placeOrderSchema, setCartItemSchema } from '../../api/src/commerce-validation.js';
 import type { UserRepository } from '../../api/src/types.js';
 import type { CommerceRepository } from '../../api/src/commerce-types.js';
 
@@ -57,6 +57,12 @@ export function createMcpServer(userId: string, users: UserRepository, repositor
     inputSchema: {},
     outputSchema: cartOutput.shape,
   }, async () => run(async () => ({ cart: await commerce.getCart(userId) })));
+
+  server.registerTool('set_cart_item_quantity', {
+    description: 'Set an eligible cart item quantity; use quantity 0 to remove it. This is the only supported cart replacement mutation.',
+    inputSchema: setCartItemSchema.shape,
+    outputSchema: cartOutput.shape,
+  }, async (input) => run(async () => ({ cart: await commerce.setCartItemQuantity(userId, input.dishId, input.quantity) })));
 
   server.registerTool('preview_order', {
     description: 'Create a short-lived order confirmation for the current cart.',

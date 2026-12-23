@@ -41,6 +41,7 @@ function createCommerceRepository(): CommerceRepository & { restaurants: Restaur
     async getCart(userId) { return [...carts.values()].find((cart) => cart.userId === userId) ?? null; },
     async createCart(userId, restaurantId) { const cart = { id: randomUUID(), userId, restaurantId, items: [] }; carts.set(cart.id, cart); return cart; },
     async addCartItem(cartId, dishId, quantity, unitPrice) { const cart = carts.get(cartId)!; const item = cart.items.find((entry) => entry.dishId === dishId); if (item) item.quantity += quantity; else cart.items.push({ id: randomUUID(), dishId, quantity, unitPrice }); },
+    async setCartItemQuantity(cartId, dishId, quantity) { const item = carts.get(cartId)!.items.find((entry) => entry.dishId === dishId); if (item && quantity === 0) carts.get(cartId)!.items = carts.get(cartId)!.items.filter((entry) => entry !== item); else if (item) item.quantity = quantity; },
     async getOrderPreview(id) { return previews.get(id) ?? null; },
     async createOrderPreview(input) { const preview = { ...input, id: randomUUID() }; previews.set(preview.id, preview); return preview; },
     async useOrderPreview(id, usedAt) { previews.get(id)!.usedAt = usedAt; },

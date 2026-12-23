@@ -15,6 +15,11 @@ export const addCartItemSchema = z.object({
   quantity: z.number().int().positive().max(99),
 }).strict();
 
+export const setCartItemSchema = z.object({
+  dishId: z.string().trim().min(1).max(20),
+  quantity: z.number().int().nonnegative().max(99),
+}).strict();
+
 export const placeOrderSchema = z.object({
   confirmationId: z.string().uuid(),
   extraConfirmation: z.boolean().optional().default(false),

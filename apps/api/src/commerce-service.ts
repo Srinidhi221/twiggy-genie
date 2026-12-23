@@ -91,6 +91,21 @@ export class CommerceService {
     return this.repository.getCart(userId);
   }
 
+  async setCartItemQuantity(userId: string, dishId: string, quantity: number) {
+    const user = await this.user(userId);
+    const cart = await this.repository.getCart(userId);
+    if (!cart) throw new CommerceError(404, 'Cart not found');
+    const dish = await this.repository.getDish(dishId);
+    if (!dish || dish.restaurantId !== cart.restaurantId) throw new CommerceError(404, 'Dish is not in this cart restaurant');
+    if (quantity > 0) {
+      if (!permittedDish(user, dish)) throw new CommerceError(422, 'Dish violates the user diet or allergen restrictions');
+      const restaurant = await this.repository.getRestaurant(cart.restaurantId);
+      if (!restaurant || !restaurant.isOpen) throw new CommerceError(409, 'Closed restaurants cannot take orders');
+    }
+    await this.repository.setCartItemQuantity(cart.id, dishId, quantity);
+    return this.repository.getCart(userId);
+  }
+
   private async validateOrderCart(user: CommerceUser, cart: CartRecord) {
     const restaurant = await this.repository.getRestaurant(cart.restaurantId);
     if (!restaurant || !restaurant.isOpen) throw new CommerceError(409, 'Closed restaurants cannot take orders');
