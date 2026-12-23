@@ -91,12 +91,23 @@ export class CommerceService {
     return this.repository.getCart(userId);
   }
 
+  private async validateOrderCart(user: CommerceUser, cart: CartRecord) {
+    const restaurant = await this.repository.getRestaurant(cart.restaurantId);
+    if (!restaurant || !restaurant.isOpen) throw new CommerceError(409, 'Closed restaurants cannot take orders');
+    for (const item of cart.items) {
+      const dish = await this.repository.getDish(item.dishId);
+      if (!dish || dish.restaurantId !== cart.restaurantId) throw new CommerceError(409, 'Cart contains an unavailable dish');
+      if (!permittedDish(user, dish)) throw new CommerceError(422, 'Cart contains a dish that violates the user diet or allergen restrictions');
+      if (dish.price !== item.unitPrice) throw new CommerceError(409, 'Cart item price changed; update the cart and create a new confirmation');
+    }
+    return restaurant;
+  }
+
   async previewOrder(userId: string) {
     const user = await this.user(userId);
     const cart = await this.repository.getCart(userId);
     if (!cart || cart.items.length === 0) throw new CommerceError(409, 'Cart is empty');
-    const restaurant = await this.repository.getRestaurant(cart.restaurantId);
-    if (!restaurant || !restaurant.isOpen) throw new CommerceError(409, 'Closed restaurants cannot take orders');
+    await this.validateOrderCart(user, cart);
     const total = cart.items.reduce((sum, item) => sum + item.quantity * item.unitPrice, 0);
     const preview = await this.repository.createOrderPreview({ userId, cartSnapshot: snapshot(cart), total, expiresAt: new Date(Date.now() + PREVIEW_TTL_MS), usedAt: null });
     return { confirmationId: preview.id, total, expiresAt: preview.expiresAt, requiresExtraConfirmation: total > 2000, user: { id: user.id } };
@@ -111,8 +122,7 @@ export class CommerceService {
     if (preview.total > 2000 && !extraConfirmation) throw new CommerceError(428, 'Extra confirmation is required for orders above Rs 2000');
     const cart = await this.repository.getCart(userId);
     if (!cart || !sameSnapshot(snapshot(cart), preview.cartSnapshot)) throw new CommerceError(409, 'Cart changed after preview; create a new confirmation');
-    const restaurant = await this.repository.getRestaurant(cart.restaurantId);
-    if (!restaurant || !restaurant.isOpen) throw new CommerceError(409, 'Closed restaurants cannot take orders');
+    await this.validateOrderCart(user, cart);
     const order = await this.repository.createOrder({ userId, restaurantId: cart.restaurantId, status: 'PLACED', total: preview.total, address: user.profile.address, lat: user.profile.lat, lng: user.profile.lng, items: cart.items.map((item) => ({ id: crypto.randomUUID(), dishId: item.dishId, quantity: item.quantity, unitPrice: item.unitPrice, status: 'PLACED' })) });
     await this.repository.useOrderPreview(preview.id, new Date());
     return order;

@@ -13,25 +13,36 @@ import type { Profile, ProfilePatch, UserRecord, UserRepository } from '../../ap
 const secret = 'test-secret-that-is-long-enough';
 const user: UserRecord = {
   id: 'user-1', email: 'mcp@example.com', passwordHash: 'not-used',
-  profile: { address: '12 MG Road', lat: 12.9716, lng: 77.5946, city: 'Bengaluru', diet: 'veg', allergens: [], budget: 5000 },
+  profile: { address: '12 MG Road', lat: 12.9716, lng: 77.5946, city: 'Bengaluru', diet: 'veg', allergens: ['peanut'], budget: 5000 },
+};
+const otherUser: UserRecord = {
+  id: 'user-2', email: 'other-mcp@example.com', passwordHash: 'not-used',
+  profile: { address: '99 MG Road', lat: 12.9716, lng: 77.5946, city: 'Bengaluru', diet: 'veg', allergens: [], budget: 5000 },
 };
 
 function users(): UserRepository {
   return {
     async createUser(input) { return { ...input, id: randomUUID() }; },
-    async findByEmail(email) { return email === user.email ? user : null; },
-    async findById(id) { return id === user.id ? user : null; },
-    async updateProfile(id, patch: ProfilePatch) { return id === user.id ? { ...user, profile: { ...user.profile, ...patch } as Profile } : null; },
+    async findByEmail(email) { return email === user.email ? user : email === otherUser.email ? otherUser : null; },
+    async findById(id) { return id === user.id ? user : id === otherUser.id ? otherUser : null; },
+    async updateProfile(id, patch: ProfilePatch) {
+      const target = id === user.id ? user : id === otherUser.id ? otherUser : null;
+      if (!target) return null;
+      target.profile = { ...target.profile, ...patch } as Profile;
+      return target;
+    },
   };
 }
 
-function commerce(): CommerceRepository {
+function commerce(): CommerceRepository & { restaurant: RestaurantRecord; dish: DishRecord; dishes: DishRecord[]; previews: Map<string, OrderPreviewRecord> } {
   const restaurant: RestaurantRecord = { id: 'R001', name: 'Test Kitchen', city: 'Bengaluru', cuisine: 'South Indian', description: 'Text data only', lat: 12.9716, lng: 77.5946, rating: 4.7, openHours: '10:00-23:00', isOpen: true, priceBand: 2 };
   const dish: DishRecord = { id: 'D0001', restaurantId: 'R001', name: 'Safe Dosa', vegType: 'veg', jainFriendly: true, spiceLevel: 1, allergens: [], price: 300, prepMinutes: 10, rating: 4.5 };
+  const dishes = [dish, { ...dish, id: 'D0002', name: 'Peanut Dosa', allergens: ['peanut'] }, { ...dish, id: 'D0003', name: 'Chicken Dish', vegType: 'nonveg' as const, jainFriendly: false }];
   const carts = new Map<string, CartRecord>(); const previews = new Map<string, OrderPreviewRecord>(); const orders = new Map<string, OrderRecord>();
   return {
-    async listRestaurants() { return [restaurant]; }, async listDishes() { return [dish]; },
-    async getRestaurant(id) { return id === restaurant.id ? restaurant : null; }, async getDish(id) { return id === dish.id ? dish : null; },
+    restaurant, dish, dishes, previews,
+    async listRestaurants() { return [restaurant]; }, async listDishes() { return dishes; },
+    async getRestaurant(id) { return id === restaurant.id ? restaurant : null; }, async getDish(id) { return dishes.find((item) => item.id === id) ?? null; },
     async getCart(userId) { return [...carts.values()].find((cart) => cart.userId === userId) ?? null; },
     async createCart(userId, restaurantId) { const cart = { id: randomUUID(), userId, restaurantId, items: [] }; carts.set(cart.id, cart); return cart; },
     async addCartItem(cartId, dishId, quantity, unitPrice) { carts.get(cartId)!.items.push({ id: randomUUID(), dishId, quantity, unitPrice }); },
@@ -72,6 +83,86 @@ test('registers all commerce tools and enforces preview before placing orders', 
   const tracked = await client.callTool({ name: 'track_order', arguments: { orderId: trackedId } });
   assert.equal((tracked.structuredContent as { status: string }).status, 'PLACED');
   await client.close();
+});
+
+test('MCP tools enforce diet, allergens, high-value confirmation, and rechecks before placement', async () => {
+  const repository = commerce();
+  const client = await (async () => {
+    const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();
+    const server = createMcpServer(user.id, users(), repository);
+    await server.connect(serverTransport);
+    const connected = new Client({ name: 'guardrail-test-client', version: '1.0.0' });
+    await connected.connect(clientTransport);
+    return connected;
+  })();
+
+  assert.equal((await client.callTool({ name: 'add_to_cart', arguments: { dishId: 'D0002', quantity: 1 } })).isError, true);
+  assert.equal((await client.callTool({ name: 'add_to_cart', arguments: { dishId: 'D0003', quantity: 1 } })).isError, true);
+  const search = await client.callTool({ name: 'search_restaurants', arguments: {} });
+  assert.equal((search.structuredContent as { restaurants: Array<{ description: string }> }).restaurants[0].description, 'Text data only');
+  assert.equal((await client.callTool({ name: 'add_to_cart', arguments: { dishId: 'D0001', quantity: 7 } })).isError, undefined);
+  const highPreview = await client.callTool({ name: 'preview_order', arguments: {} });
+  const highConfirmation = (highPreview.structuredContent as { confirmationId: string }).confirmationId;
+  assert.equal((await client.callTool({ name: 'place_order', arguments: { confirmationId: highConfirmation } })).isError, true);
+  const placed = await client.callTool({ name: 'place_order', arguments: { confirmationId: highConfirmation, extraConfirmation: true } });
+  assert.equal(placed.isError, undefined);
+  await client.close();
+
+  const recheckRepository = commerce();
+  const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();
+  const server = createMcpServer(user.id, users(), recheckRepository);
+  await server.connect(serverTransport);
+  const recheckClient = new Client({ name: 'recheck-test-client', version: '1.0.0' });
+  await recheckClient.connect(clientTransport);
+  await recheckClient.callTool({ name: 'add_to_cart', arguments: { dishId: 'D0001', quantity: 1 } });
+  const recheckPreview = await recheckClient.callTool({ name: 'preview_order', arguments: {} });
+  const recheckConfirmation = (recheckPreview.structuredContent as { confirmationId: string }).confirmationId;
+  recheckRepository.dish.allergens = ['peanut'];
+  assert.equal((await recheckClient.callTool({ name: 'place_order', arguments: { confirmationId: recheckConfirmation } })).isError, true);
+  recheckRepository.dish.allergens = [];
+  const closedPreview = await recheckClient.callTool({ name: 'preview_order', arguments: {} });
+  const closedConfirmation = (closedPreview.structuredContent as { confirmationId: string }).confirmationId;
+  recheckRepository.restaurant.isOpen = false;
+  assert.equal((await recheckClient.callTool({ name: 'place_order', arguments: { confirmationId: closedConfirmation } })).isError, true);
+  await recheckClient.close();
+});
+
+test('MCP tools isolate users and reject expired or changed confirmations', async () => {
+  const repository = commerce();
+  const [firstTransport, firstServerTransport] = InMemoryTransport.createLinkedPair();
+  const firstServer = createMcpServer(user.id, users(), repository);
+  await firstServer.connect(firstServerTransport);
+  const first = new Client({ name: 'first-user', version: '1.0.0' });
+  await first.connect(firstTransport);
+  await first.callTool({ name: 'add_to_cart', arguments: { dishId: 'D0001', quantity: 1 } });
+  const preview = await first.callTool({ name: 'preview_order', arguments: {} });
+  const confirmationId = (preview.structuredContent as { confirmationId: string }).confirmationId;
+  repository.previews.get(confirmationId)!.expiresAt = new Date(Date.now() - 1);
+  assert.equal((await first.callTool({ name: 'place_order', arguments: { confirmationId } })).isError, true);
+  await first.close();
+
+  const [secondTransport, secondServerTransport] = InMemoryTransport.createLinkedPair();
+  const secondServer = createMcpServer(otherUser.id, users(), repository);
+  await secondServer.connect(secondServerTransport);
+  const second = new Client({ name: 'second-user', version: '1.0.0' });
+  await second.connect(secondTransport);
+  const otherCart = await second.callTool({ name: 'view_cart', arguments: {} });
+  assert.equal((otherCart.structuredContent as { cart: unknown }).cart, null);
+  assert.equal((await second.callTool({ name: 'place_order', arguments: { confirmationId } })).isError, true);
+  await second.close();
+
+  const changedRepository = commerce();
+  const [changedTransport, changedServerTransport] = InMemoryTransport.createLinkedPair();
+  const changedServer = createMcpServer(user.id, users(), changedRepository);
+  await changedServer.connect(changedServerTransport);
+  const changedClient = new Client({ name: 'changed-cart-user', version: '1.0.0' });
+  await changedClient.connect(changedTransport);
+  await changedClient.callTool({ name: 'add_to_cart', arguments: { dishId: 'D0001', quantity: 1 } });
+  const changedPreview = await changedClient.callTool({ name: 'preview_order', arguments: {} });
+  const changedConfirmation = (changedPreview.structuredContent as { confirmationId: string }).confirmationId;
+  await changedClient.callTool({ name: 'add_to_cart', arguments: { dishId: 'D0001', quantity: 1 } });
+  assert.equal((await changedClient.callTool({ name: 'place_order', arguments: { confirmationId: changedConfirmation } })).isError, true);
+  await changedClient.close();
 });
 
 test('requires a bearer token for every Streamable HTTP request', async () => {
