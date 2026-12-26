@@ -32,12 +32,14 @@ export type CartItemRecord = {
   dishId: string;
   quantity: number;
   unitPrice: number;
+  dishName?: string;
 };
 
 export type CartRecord = {
   id: string;
   userId: string;
   restaurantId: string;
+  restaurantName?: string;
   items: CartItemRecord[];
 };
 

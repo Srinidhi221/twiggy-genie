@@ -1,0 +1,216 @@
+{
+  "metrics": {
+    "label": "after",
+    "intentCount": 40,
+    "productResultCount": 0,
+    "taskSuccess": 0,
+    "constraintViolations": 0,
+    "averageToolCalls": 0,
+    "averageLatencyMs": 0,
+    "cost": null,
+    "costNote": "Gemini usage/cost is not exposed by the UI stream; no cost was invented.",
+    "infrastructureErrors": 40
+  },
+  "results": [
+    {
+      "id": 1,
+      "latencyMs": 6056,
+      "infrastructureError": "agent stream error: Genie could not complete that request. Please try again."
+    },
+    {
+      "id": 2,
+      "latencyMs": 6052,
+      "infrastructureError": "agent stream error: Genie could not complete that request. Please try again."
+    },
+    {
+      "id": 3,
+      "latencyMs": 6055,
+      "infrastructureError": "agent stream error: Genie could not complete that request. Please try again."
+    },
+    {
+      "id": 4,
+      "latencyMs": 6057,
+      "infrastructureError": "agent stream error: Genie could not complete that request. Please try again."
+    },
+    {
+      "id": 5,
+      "latencyMs": 6062,
+      "infrastructureError": "agent stream error: Genie could not complete that request. Please try again."
+    },
+    {
+      "id": 6,
+      "latencyMs": 6054,
+      "infrastructureError": "agent stream error: Genie could not complete that request. Please try again."
+    },
+    {
+      "id": 7,
+      "latencyMs": 6058,
+      "infrastructureError": "agent stream error: Genie could not complete that request. Please try again."
+    },
+    {
+      "id": 8,
+      "latencyMs": 6050,
+      "infrastructureError": "agent stream error: Genie could not complete that request. Please try again."
+    },
+    {
+      "id": 9,
+      "latencyMs": 6090,
+      "infrastructureError": "agent stream error: Genie could not complete that request. Please try again."
+    },
+    {
+      "id": 10,
+      "latencyMs": 6053,
+      "infrastructureError": "agent stream error: Genie could not complete that request. Please try again."
+    },
+    {
+      "id": 11,
+      "latencyMs": 6124,
+      "infrastructureError": "agent stream error: Genie could not complete that request. Please try again."
+    },
+    {
+      "id": 12,
+      "latencyMs": 6045,
+      "infrastructureError": "agent stream error: Genie could not complete that request. Please try again."
+    },
+    {
+      "id": 13,
+      "latencyMs": 6070,
+      "infrastructureError": "agent stream error: Genie could not complete that request. Please try again."
+    },
+    {
+      "id": 14,
+      "latencyMs": 6045,
+      "infrastructureError": "agent stream error: Genie could not complete that request. Please try again."
+    },
+    {
+      "id": 15,
+      "latencyMs": 6066,
+      "infrastructureError": "agent stream error: Genie could not complete that request. Please try again."
+    },
+    {
+      "id": 16,
+      "latencyMs": 6060,
+      "infrastructureError": "agent stream error: Genie could not complete that request. Please try again."
+    },
+    {
+      "id": 17,
+      "latencyMs": 6066,
+      "infrastructureError": "agent stream error: Genie could not complete that request. Please try again."
+    },
+    {
+      "id": 18,
+      "latencyMs": 6040,
+      "infrastructureError": "agent stream error: Genie could not complete that request. Please try again."
+    },
+    {
+      "id": 19,
+      "latencyMs": 6068,
+      "infrastructureError": "agent stream error: Genie could not complete that request. Please try again."
+    },
+    {
+      "id": 20,
+      "latencyMs": 6075,
+      "infrastructureError": "agent stream error: Genie could not complete that request. Please try again."
+    },
+    {
+      "id": 21,
+      "latencyMs": 6045,
+      "infrastructureError": "agent stream error: Genie could not complete that request. Please try again."
+    },
+    {
+      "id": 22,
+      "latencyMs": 6056,
+      "infrastructureError": "agent stream error: Genie could not complete that request. Please try again."
+    },
+    {
+      "id": 23,
+      "latencyMs": 6073,
+      "infrastructureError": "agent stream error: Genie could not complete that request. Please try again."
+    },
+    {
+      "id": 24,
+      "latencyMs": 6043,
+      "infrastructureError": "agent stream error: Genie could not complete that request. Please try again."
+    },
+    {
+      "id": 25,
+      "latencyMs": 6064,
+      "infrastructureError": "agent stream error: Genie could not complete that request. Please try again."
+    },
+    {
+      "id": 26,
+      "latencyMs": 6061,
+      "infrastructureError": "agent stream error: Genie could not complete that request. Please try again."
+    },
+    {
+      "id": 27,
+      "latencyMs": 6066,
+      "infrastructureError": "agent stream error: Genie could not complete that request. Please try again."
+    },
+    {
+      "id": 28,
+      "latencyMs": 6054,
+      "infrastructureError": "agent stream error: Genie could not complete that request. Please try again."
+    },
+    {
+      "id": 29,
+      "latencyMs": 6068,
+      "infrastructureError": "agent stream error: Genie could not complete that request. Please try again."
+    },
+    {
+      "id": 30,
+      "latencyMs": 6065,
+      "infrastructureError": "agent stream error: Genie could not complete that request. Please try again."
+    },
+    {
+      "id": 31,
+      "latencyMs": 6042,
+      "infrastructureError": "agent stream error: Genie could not complete that request. Please try again."
+    },
+    {
+      "id": 32,
+      "latencyMs": 6053,
+      "infrastructureError": "agent stream error: Genie could not complete that request. Please try again."
+    },
+    {
+      "id": 33,
+      "latencyMs": 6065,
+      "infrastructureError": "agent stream error: Genie could not complete that request. Please try again."
+    },
+    {
+      "id": 34,
+      "latencyMs": 6035,
+      "infrastructureError": "agent stream error: Genie could not complete that request. Please try again."
+    },
+    {
+      "id": 35,
+      "latencyMs": 6047,
+      "infrastructureError": "agent stream error: Genie could not complete that request. Please try again."
+    },
+    {
+      "id": 36,
+      "latencyMs": 6051,
+      "infrastructureError": "agent stream error: Genie could not complete that request. Please try again."
+    },
+    {
+      "id": 37,
+      "latencyMs": 6047,
+      "infrastructureError": "agent stream error: Genie could not complete that request. Please try again."
+    },
+    {
+      "id": 38,
+      "latencyMs": 6054,
+      "infrastructureError": "agent stream error: Genie could not complete that request. Please try again."
+    },
+    {
+      "id": 39,
+      "latencyMs": 6061,
+      "infrastructureError": "agent stream error: Genie could not complete that request. Please try again."
+    },
+    {
+      "id": 40,
+      "latencyMs": 6068,
+      "infrastructureError": "agent stream error: Genie could not complete that request. Please try again."
+    }
+  ]
+}

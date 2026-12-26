@@ -1,0 +1,6 @@
+data: {"type":"start"}
+
+data: {"type":"error","errorText":"Genie could not complete that request. Please try again."}
+
+data: [DONE]
+

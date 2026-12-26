@@ -59,6 +59,13 @@ export class CommerceService {
     return user;
   }
 
+  private async decorateCart(cart: CartRecord | null): Promise<CartRecord | null> {
+    if (!cart) return null;
+    const restaurant = await this.repository.getRestaurant(cart.restaurantId);
+    const items = await Promise.all(cart.items.map(async (item) => ({ ...item, dishName: (await this.repository.getDish(item.dishId))?.name })));
+    return { ...cart, restaurantName: restaurant?.name, items };
+  }
+
   async search(userId: string, filters: { city?: string; cuisine?: string; vegType?: DishRecord['vegType']; price?: number; rating?: number; maxEta?: number }) {
     const user = await this.user(userId);
     const restaurants = await this.repository.listRestaurants();
@@ -105,7 +112,7 @@ export class CommerceService {
     if (cart && cart.items.length === 0 && cart.restaurantId !== restaurant.id) await this.repository.clearCart(cart.id);
     const activeCart = (cart && cart.restaurantId === restaurant.id) ? cart : await this.repository.createCart(userId, restaurant.id);
     await this.repository.addCartItem(activeCart.id, dish.id, quantity, dish.price);
-    return this.repository.getCart(userId);
+    return this.decorateCart(await this.repository.getCart(userId));
   }
 
   async clearCart(userId: string) {
@@ -117,7 +124,7 @@ export class CommerceService {
 
   async getCart(userId: string) {
     await this.user(userId);
-    return this.repository.getCart(userId);
+    return this.decorateCart(await this.repository.getCart(userId));
   }
 
   async setCartItemQuantity(userId: string, dishId: string, quantity: number) {
@@ -134,7 +141,7 @@ export class CommerceService {
     const existingLine = cart.items.find((item) => item.dishId === dishId);
     if (!existingLine && quantity > 0) throw new CommerceError(404, 'Cart item not found');
     await this.repository.setCartItemQuantity(cart.id, dishId, quantity, quantity > 0 ? dish.price : undefined);
-    return this.repository.getCart(userId);
+    return this.decorateCart(await this.repository.getCart(userId));
   }
 
   private async validateOrderCart(user: CommerceUser, cart: CartRecord) {

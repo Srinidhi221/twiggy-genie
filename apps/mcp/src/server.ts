@@ -18,7 +18,7 @@ const dishOutput = z.object({
 });
 const searchOutput = z.object({ restaurants: z.array(restaurantOutput), dishes: z.array(dishOutput) });
 const menuOutput = z.object({ restaurant: restaurantOutput.omit({ etaMinutes: true, minPrice: true }), dishes: z.array(dishOutput.omit({ restaurantName: true })) });
-const cartSchema = z.object({ id: z.string(), userId: z.string(), restaurantId: z.string(), items: z.array(z.object({ id: z.string(), dishId: z.string(), quantity: z.number(), unitPrice: z.number() })) });
+const cartSchema = z.object({ id: z.string(), userId: z.string(), restaurantId: z.string(), restaurantName: z.string().optional(), items: z.array(z.object({ id: z.string(), dishId: z.string(), dishName: z.string().optional(), quantity: z.number(), unitPrice: z.number() })) });
 const cartOutput = z.object({ cart: cartSchema.nullable() });
 const previewOutput = z.object({ confirmationId: z.string(), total: z.number(), expiresAt: z.string(), requiresExtraConfirmation: z.boolean(), user: z.object({ id: z.string() }) });
 const orderItemOutput = z.object({ id: z.string(), dishId: z.string(), quantity: z.number(), unitPrice: z.number(), status: z.enum(['PLACED', 'ACCEPTED', 'PREPARING', 'OUT_FOR_DELIVERY', 'DELIVERED', 'CANCELLED']) });

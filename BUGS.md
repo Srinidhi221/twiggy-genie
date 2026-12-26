@@ -2,56 +2,49 @@
 
 ## How to use this file (for the coding agent)
 
-- These are suspected bugs. Reproduce each with a failing test before fixing it.
-- Fix in this order: High, Medium, Low.
-- After a fix passes its tests, move the entry to **Fixed** with the cause and the fix.
-- If it is not a real bug, move it to **Not a bug** with the reason.
-- Add new failures from the intent runs under **Open**. Do not add duplicates.
-- Never change expected outcomes, hardcode answers for intents, or commit secrets.
-- Before adding unique constraints, check for duplicate rows. Ask before deleting data.
-- Transaction fixes need a driver with interactive transactions (`neon-http` does not support them).
+- Suspected bugs must be reproduced with a failing test before fixing.
+- Fix High, then Medium, then Low.
+- Move passing fixes to **Fixed** with their cause and fix.
+- Move false reports to **Not a bug** with the reason.
+- Keep rate-limit and network failures separate from product bugs.
+- Never change expected outcomes, hardcode intent answers, or commit secrets.
+- Do not delete duplicate data to add constraints without approval.
+- `neon-http` does not support interactive transactions.
 
 ## Open
 
-### Confirmation and safety
-
-- [ ] **B01 (High) "Yes" authorizes other requests.** Expected: only a clear confirmation with no cart change can place. Actual: ambiguous replies could pass the web gate. Likely cause: broad confirmation regex.
-- [ ] **B02 (High) Any extra reply kills the preview.** Expected: latest clear acceptance can place when cart is unchanged; later cancellation/change invalidates it. Actual: the old gate required exactly one reply. Likely cause: reply-count check.
-- [ ] **B03 (High) One "yes" can place two previews.** Expected: only the latest unused preview can be placed. Actual: older confirmations were not explicitly rejected. Likely cause: no latest-preview check.
-- [ ] **B04 (High) The model can pass the Rs 2000 check itself.** Expected: server rejects absent extra confirmation. Actual: model-controlled flag reaches the server. Likely cause: model tool argument is trusted without a separate user gate.
-- [ ] **B05 (High) The same preview can be placed twice.** Expected: one unused confirmation produces at most one order. Actual: preview claim and order creation are separate operations. Likely cause: no atomic claim/order transaction with neon-http.
-- [ ] **B06 (High) The cart stays after placing an order.** Expected: cart is empty after placement. Actual: cart was not cleared by the service. Likely cause: missing cleanup.
-- [ ] **B07 (High) Preview does not cover delivery address.** Expected: changed address or coordinates invalidate preview. Actual: snapshot contained only cart contents. Likely cause: incomplete snapshot.
-
-### Orders/cart
-
-- [ ] **B08 (High) Cancelled order can return to PLACED.** Expected: terminal orders cannot advance. Actual: requires regression coverage. Likely cause: simulator transition guard was implicit.
-- [ ] **B09 (Medium) Item status stays PLACED.** Expected: order and item statuses advance together. Actual: database update changed only orders. Likely cause: missing order_items update.
-- [ ] **B10 (High) Users can have several carts.** Expected: one cart per user. Actual: database had no unique user constraint. Likely cause: missing unique index.
-- [ ] **B11 (High) Dish can appear twice.** Expected: one line per cart/dish. Actual: database had no unique composite constraint. Likely cause: missing unique index/upsert.
-- [ ] **B12 (Medium) Changed price never refreshed.** Expected: quantity changes use current dish price. Actual: set-quantity retained the old unit price. Likely cause: repository did not update unit price.
-- [ ] **B13 (Medium) 99 limit per request not per line.** Expected: accumulated line quantity cannot exceed 99. Actual: only request quantity was validated. Likely cause: no existing-line check.
-- [ ] **B14 (Medium) Empty cart blocks other restaurants.** Expected: empty cart behaves as no cart. Actual: restaurant id remained authoritative after last item removal. Likely cause: empty-cart handling.
-- [ ] **B15 (Low) Set quantity missing item 500.** Expected: missing item returns 404; quantity zero is a no-op. Actual: repository error could become 500. Likely cause: missing service-level existence check.
-
-### Search/profile
-
-- [ ] **B16 (High) Closed restaurants offered.** Expected: closed restaurants are excluded from search. Actual: search returned them. Likely cause: missing open-status filter.
-- [ ] **B17 (Medium) Users can order another city.** Expected: search/checkout stay in profile city. Actual: explicit city query could override profile city. Likely cause: request filter trusted.
-- [ ] **B18 (Medium) Profile budget ignored.** Expected: budget is the default price limit; explicit request may override. Actual: absent price filter had no limit. Likely cause: no default budget.
-- [ ] **B19 (High) Assistant does not see saved profile.** Expected: agent receives profile context and server enforces it. Actual: agent prompt lacked saved profile context. Likely cause: web chat did not load profile context.
-- [ ] **B20 (High) Signup saves Bengaluru coordinates every city.** Expected: supported city gets its own default coordinates. Actual: web sent Bengaluru defaults for every city. Likely cause: server trusted client coordinates.
-- [ ] **B21 (Medium) Profile save 400.** Expected: allowed profile fields including coordinates save. Actual: requires regression coverage. Likely cause: client/server shape mismatch.
-
-### Web
-
-- [ ] **B22 (Medium) Failed cart load looks empty.** Expected: keep prior cart and show an error. Actual: refresh replaced cart with null. Likely cause: catch handler cleared state.
-- [ ] **B23 (Low) Ineligible dishes labelled Dish.** Expected: cart resolves dish names directly. Actual: unresolved ids fell back to “Dish”. Likely cause: name lookup dependency.
-- [ ] **B24 (High) Previous account cart/chat can appear after login.** Expected: new account starts with its own cart and chat. Actual: old client state could survive account change. Likely cause: state not remounted/cleared on identity change.
-- [ ] **B25 (Medium) Tool status wrong.** Expected: failed/blocked actions show failure; “Order placed” only follows an order result. Actual: status presentation needs regression coverage. Likely cause: output state was treated as success.
-- [ ] **B26 (Low) Raw JSON/internal ids crowd chat.** Expected: collapsed human-readable tool lines with names. Actual: raw tool payloads were displayed. Likely cause: direct JSON rendering.
-- [ ] **B27 (High) Chat “An error occurred”.** Expected: helpful rate-limit/network message. Actual: generic error was shown. Likely cause: provider/MCP errors were not mapped consistently.
+None. The 25-intent pre/post runs were blocked entirely by Gemini connectivity and therefore produced no product failures to add here.
 
 ## Fixed
 
+- **B01 High:** Broad confirmation matching accepted ambiguous replies. Replaced it with an exact confirmation allowlist and rejected cart-change/cancellation language.
+- **B02 High:** The gate required exactly one reply. It now evaluates the latest user reply and invalidates later cart mutations or cancellations.
+- **B03 High:** Older previews could be used. Placement now requires the latest preview for that user.
+- **B04 High:** High-value placement trusted a model-supplied flag. The server-side web gate now requires explicit confirmation of the total for orders above Rs 2000; the API still rejects missing `extraConfirmation`.
+- **B05 High:** Preview reuse was race-prone. Placement conditionally claims an unused preview before creating the order, making a second placement fail.
+- **B06 High:** Placement left the cart behind. Successful placement clears the cart.
+- **B07 High:** Delivery location was absent from the snapshot. Address and coordinates are stored in the preview and rechecked at placement.
+- **B08 High:** Terminal simulator transitions lacked explicit regression coverage. Simulation now has no next state after DELIVERED/CANCELLED, with tests.
+- **B09 Medium:** Database status updates changed only orders. Order items now receive the same status update.
+- **B10 High:** Multiple carts per user were possible. Added a checked unique database index and conflict-safe cart creation.
+- **B11 High:** Duplicate cart lines were possible. Added a checked composite unique index and conflict-safe quantity upsert.
+- **B12 Medium:** Quantity updates retained stale prices. Current dish price is written during quantity updates and checked at preview/order time.
+- **B13 Medium:** The 99-item limit was per request. Existing line quantity is included in the limit.
+- **B14 Medium:** Empty carts retained their old restaurant. Empty carts are cleared/reused as no cart.
+- **B15 Low:** Missing quantity updates could become 500. The service now returns 404 and treats quantity zero as a no-op.
+- **B16 High:** Closed restaurants appeared in search. Search now excludes closed restaurants.
+- **B17 Medium:** Search city could override the profile city. Search is constrained to the authenticated user’s city.
+- **B18 Medium:** Budget was ignored by default. The profile budget is now the default price limit.
+- **B19 High:** Genie lacked saved profile context. The server loads and injects authenticated profile constraints; MCP/API still enforce them.
+- **B20 High:** Signup could save Bengaluru coordinates for another city. Supported city coordinates are normalized server-side.
+- **B21 Medium:** Profile updates lacked regression coverage. Supported fields and city-coordinate updates are validated and tested.
+- **B22 Medium:** Cart-load failure replaced the cart with empty state. Previous cart state is preserved and an error is shown.
+- **B23 Low:** Cart items fell back to generic “Dish”. Cart responses now include dish and restaurant names.
+- **B24 High:** Old account UI state could survive login. Login/logout clears chat and cart UI state and uses the authenticated chat id.
+- **B25 Medium:** Failed tools looked successful. Tool rendering now shows blocked/error status and details.
+- **B26 Low:** Raw JSON/internal ids crowded chat. Tool output is collapsed and rendered as human-readable summaries/details.
+- **B27 High:** Chat errors were generic. provider/network/rate-limit failures now map to helpful server-generated messages.
+
 ## Not a bug
+
+None.
