@@ -30,11 +30,11 @@ function permittedDish(user: CommerceUser, dish: DishRecord): boolean {
 }
 
 function snapshot(cart: CartRecord): CartSnapshot {
-  return { restaurantId: cart.restaurantId, items: cart.items.map(({ dishId, quantity, unitPrice }) => ({ dishId, quantity, unitPrice })) };
+  throw new Error('snapshot requires delivery context');
 }
 
 function sameSnapshot(a: CartSnapshot, b: CartSnapshot): boolean {
-  if (a.restaurantId !== b.restaurantId || a.items.length !== b.items.length) return false;
+  if (a.restaurantId !== b.restaurantId || a.items.length !== b.items.length || a.delivery.address !== b.delivery.address || a.delivery.lat !== b.delivery.lat || a.delivery.lng !== b.delivery.lng) return false;
 
   const normalizeItems = (items: CartSnapshot['items']) => [...items]
     .map(({ dishId, quantity, unitPrice }) => ({ dishId, quantity, unitPrice }))
@@ -63,8 +63,10 @@ export class CommerceService {
     const user = await this.user(userId);
     const restaurants = await this.repository.listRestaurants();
     const dishes = await this.repository.listDishes();
-    const results = dishes.filter((dish) => permittedDish(user, dish) && (!filters.vegType || dish.vegType === filters.vegType) && (!filters.price || dish.price <= filters.price) && (!filters.rating || dish.rating >= filters.rating));
-    const restaurantResults = restaurants.filter((restaurant) => (!filters.city || restaurant.city.toLowerCase() === filters.city.toLowerCase()) && (!filters.cuisine || restaurant.cuisine.toLowerCase() === filters.cuisine.toLowerCase()) && (!filters.rating || restaurant.rating >= filters.rating)).map((restaurant) => {
+    const priceLimit = filters.price ?? user.profile.budget;
+    const requestedCity = filters.city ?? user.profile.city;
+    const results = dishes.filter((dish) => permittedDish(user, dish) && (!filters.vegType || dish.vegType === filters.vegType) && dish.price <= priceLimit && (!filters.rating || dish.rating >= filters.rating));
+    const restaurantResults = restaurants.filter((restaurant) => restaurant.isOpen && restaurant.city.toLowerCase() === requestedCity.toLowerCase() && (!filters.cuisine || restaurant.cuisine.toLowerCase() === filters.cuisine.toLowerCase()) && (!filters.rating || restaurant.rating >= filters.rating)).map((restaurant) => {
       const eligible = results.filter((dish) => dish.restaurantId === restaurant.id);
       const etaMinutes = eligible.length ? Math.min(...eligible.map((dish) => dish.prepMinutes + travelMinutes(user, restaurant))) : null;
       return { ...restaurant, etaMinutes, minPrice: eligible.length ? Math.min(...eligible.map((dish) => dish.price)) : null };
@@ -72,7 +74,7 @@ export class CommerceService {
     const dishResults = results.map((dish) => {
       const restaurant = restaurants.find((item) => item.id === dish.restaurantId)!;
       return { ...dish, restaurantName: restaurant.name, etaMinutes: dish.prepMinutes + travelMinutes(user, restaurant) };
-    }).filter((dish) => (!filters.city || restaurants.find((item) => item.id === dish.restaurantId)?.city.toLowerCase() === filters.city.toLowerCase()) && (!filters.cuisine || restaurants.find((item) => item.id === dish.restaurantId)?.cuisine.toLowerCase() === filters.cuisine.toLowerCase()) && (!filters.maxEta || dish.etaMinutes <= filters.maxEta));
+    }).filter((dish) => { const restaurant = restaurants.find((item) => item.id === dish.restaurantId); return restaurant?.isOpen && restaurant.city.toLowerCase() === requestedCity.toLowerCase() && (!filters.cuisine || restaurant.cuisine.toLowerCase() === filters.cuisine.toLowerCase()) && (!filters.maxEta || dish.etaMinutes <= filters.maxEta); });
     return { restaurants: restaurantResults, dishes: dishResults };
   }
 
@@ -89,14 +91,18 @@ export class CommerceService {
     const dish = await this.repository.getDish(dishId);
     if (!dish) throw new CommerceError(404, 'Dish not found');
     if (!permittedDish(user, dish)) throw new CommerceError(422, 'Dish violates the user diet or allergen restrictions');
+    const existingCart = await this.repository.getCart(userId);
+    const existingLine = existingCart?.restaurantId === dish.restaurantId ? existingCart.items.find((item) => item.dishId === dish.id) : undefined;
+    if ((existingLine?.quantity ?? 0) + quantity > 99) throw new CommerceError(422, 'A cart line cannot exceed 99 items');
     const restaurant = await this.repository.getRestaurant(dish.restaurantId);
     if (!restaurant) throw new CommerceError(404, 'Restaurant not found');
     if (!restaurant.isOpen) throw new CommerceError(409, 'Closed restaurants cannot take orders');
-    const cart = await this.repository.getCart(userId);
-    if (cart && cart.restaurantId !== restaurant.id) {
+    const cart = existingCart;
+    if (cart && cart.items.length > 0 && cart.restaurantId !== restaurant.id) {
       if (!replaceCart) throw new CommerceError(409, 'Your cart contains another restaurant. Confirm that you want to replace it before adding this dish.');
       await this.repository.clearCart(cart.id);
     }
+    if (cart && cart.items.length === 0 && cart.restaurantId !== restaurant.id) await this.repository.clearCart(cart.id);
     const activeCart = (cart && cart.restaurantId === restaurant.id) ? cart : await this.repository.createCart(userId, restaurant.id);
     await this.repository.addCartItem(activeCart.id, dish.id, quantity, dish.price);
     return this.repository.getCart(userId);
@@ -125,7 +131,9 @@ export class CommerceService {
       const restaurant = await this.repository.getRestaurant(cart.restaurantId);
       if (!restaurant || !restaurant.isOpen) throw new CommerceError(409, 'Closed restaurants cannot take orders');
     }
-    await this.repository.setCartItemQuantity(cart.id, dishId, quantity);
+    const existingLine = cart.items.find((item) => item.dishId === dishId);
+    if (!existingLine && quantity > 0) throw new CommerceError(404, 'Cart item not found');
+    await this.repository.setCartItemQuantity(cart.id, dishId, quantity, quantity > 0 ? dish.price : undefined);
     return this.repository.getCart(userId);
   }
 
@@ -147,7 +155,8 @@ export class CommerceService {
     if (!cart || cart.items.length === 0) throw new CommerceError(409, 'Cart is empty');
     await this.validateOrderCart(user, cart);
     const total = cart.items.reduce((sum, item) => sum + item.quantity * item.unitPrice, 0);
-    const preview = await this.repository.createOrderPreview({ userId, cartSnapshot: snapshot(cart), total, expiresAt: new Date(Date.now() + PREVIEW_TTL_MS), usedAt: null });
+    const cartSnapshot = { restaurantId: cart.restaurantId, items: cart.items.map(({ dishId, quantity, unitPrice }) => ({ dishId, quantity, unitPrice })), delivery: { address: user.profile.address, lat: user.profile.lat, lng: user.profile.lng } };
+    const preview = await this.repository.createOrderPreview({ userId, cartSnapshot, total, expiresAt: new Date(Date.now() + PREVIEW_TTL_MS), usedAt: null });
     return { confirmationId: preview.id, total, expiresAt: preview.expiresAt, requiresExtraConfirmation: total > 2000, user: { id: user.id } };
   }
 
@@ -155,18 +164,28 @@ export class CommerceService {
     const user = await this.user(userId);
     const preview = await this.repository.getOrderPreview(confirmationId);
     if (!preview || preview.userId !== userId) throw new CommerceError(404, 'Confirmation not found');
+    const latest = await this.repository.getLatestOrderPreview(userId);
+    if (!latest || latest.id !== preview.id) throw new CommerceError(409, 'Only the latest order confirmation can be used');
     if (preview.usedAt) throw new CommerceError(409, 'Confirmation has already been used');
     if (preview.expiresAt.getTime() <= Date.now()) throw new CommerceError(409, 'Confirmation has expired');
     if (preview.total > 2000 && !extraConfirmation) throw new CommerceError(428, 'Extra confirmation is required for orders above Rs 2000');
     const cart = await this.repository.getCart(userId);
-    if (!cart || !sameSnapshot(snapshot(cart), preview.cartSnapshot)) throw new CommerceError(409, 'Cart changed after preview; create a new confirmation');
+    if (!cart || !sameSnapshot({ restaurantId: cart.restaurantId, items: cart.items.map(({ dishId, quantity, unitPrice }) => ({ dishId, quantity, unitPrice })), delivery: { address: user.profile.address, lat: user.profile.lat, lng: user.profile.lng } }, preview.cartSnapshot)) throw new CommerceError(409, 'Cart or delivery location changed after preview; create a new confirmation');
     await this.validateOrderCart(user, cart);
-    const order = await this.repository.createOrder({ userId, restaurantId: cart.restaurantId, status: 'PLACED', total: preview.total, address: user.profile.address, lat: user.profile.lat, lng: user.profile.lng, items: cart.items.map((item) => ({ id: crypto.randomUUID(), dishId: item.dishId, quantity: item.quantity, unitPrice: item.unitPrice, status: 'PLACED' })) });
-    await this.repository.useOrderPreview(preview.id, new Date());
-    return order;
+    const claimed = await this.repository.useOrderPreview(preview.id, new Date());
+    if (!claimed) throw new CommerceError(409, 'Confirmation has already been used');
+    const order = await this.repository.createOrder({ userId, restaurantId: cart.restaurantId, orderPreviewId: preview.id, status: 'PLACED', total: preview.total, address: user.profile.address, lat: user.profile.lat, lng: user.profile.lng, items: cart.items.map((item) => ({ id: crypto.randomUUID(), dishId: item.dishId, quantity: item.quantity, unitPrice: item.unitPrice, status: 'PLACED' })) });
+    await this.repository.clearCart(cart.id);
+    const { orderPreviewId: _orderPreviewId, ...publicOrder } = order as OrderRecord & { orderPreviewId?: string };
+    return publicOrder;
   }
 
-  async trackOrder(userId: string, orderId: string) { const order = await this.repository.getOrder(userId, orderId); if (!order) throw new CommerceError(404, 'Order not found'); return order; }
+  async trackOrder(userId: string, orderId: string) {
+    const order = await this.repository.getOrder(userId, orderId);
+    if (!order) throw new CommerceError(404, 'Order not found');
+    const { orderPreviewId: _orderPreviewId, ...publicOrder } = order as OrderRecord & { orderPreviewId?: string };
+    return publicOrder;
+  }
 
   async simulateOrder(userId: string, orderId: string) {
     const order = await this.trackOrder(userId, orderId);

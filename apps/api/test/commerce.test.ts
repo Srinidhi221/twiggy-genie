@@ -56,6 +56,7 @@ function createCommerceRepository(): CommerceRepository & { restaurants: Restaur
             dishId: item.dishId,
           })),
           restaurantId: input.cartSnapshot.restaurantId,
+          delivery: input.cartSnapshot.delivery,
         },
         total: input.total,
         expiresAt: input.expiresAt,
@@ -64,7 +65,8 @@ function createCommerceRepository(): CommerceRepository & { restaurants: Restaur
       previews.set(preview.id, preview);
       return preview;
     },
-    async useOrderPreview(id, usedAt) { previews.get(id)!.usedAt = usedAt; },
+    async getLatestOrderPreview(userId) { return [...previews.values()].filter((preview) => preview.userId === userId).sort((a, b) => b.expiresAt.getTime() - a.expiresAt.getTime())[0] ?? null; },
+    async useOrderPreview(id, usedAt) { const preview = previews.get(id); if (!preview || preview.usedAt) return false; preview.usedAt = usedAt; return true; },
     async createOrder(input) { const order = { ...input, id: randomUUID() }; orders.set(order.id, order); return order; },
     async getOrder(userId, orderId) { const order = orders.get(orderId); return order?.userId === userId ? order : null; },
     async updateOrderStatus(userId, orderId, status: OrderStatus) { const order = orders.get(orderId); if (!order || order.userId !== userId) return null; order.status = status; order.items.forEach((item) => { item.status = status; }); return order; },
@@ -90,6 +92,10 @@ test('search and menu enforce diet, allergens, filters, and ETA', async () => {
   const menu = await request(app).get('/api/restaurants/R001/menu').set('Authorization', `Bearer ${token}`);
   assert.equal(menu.status, 200);
   assert.deepEqual(menu.body.dishes.map((dish: DishRecord) => dish.id), ['D0001']);
+  const closed = await request(app).get('/api/search?city=Mumbai').set('Authorization', `Bearer ${token}`);
+  assert.deepEqual(closed.body.restaurants, []);
+  const otherCity = await request(app).get('/api/search?city=Chennai').set('Authorization', `Bearer ${token}`);
+  assert.deepEqual(otherCity.body.restaurants, []);
 });
 
 test('cart is single-restaurant and closed restaurants cannot take orders', async () => {
@@ -205,6 +211,7 @@ test('simulator advances order status and cancellation is enforced', async () =>
     const next = await request(app).post(`/api/orders/${orderId}/simulate`).set('Authorization', `Bearer ${token}`);
     assert.equal(next.status, 200);
     assert.equal(next.body.status, expected);
+    assert.equal(next.body.items[0].status, expected);
   }
   const cancelDelivered = await request(app).post(`/api/orders/${orderId}/cancel`).set('Authorization', `Bearer ${token}`);
   assert.equal(cancelDelivered.status, 409);
@@ -220,4 +227,25 @@ test('orders above Rs 2000 require explicit extra confirmation', async () => {
   assert.equal(rejected.status, 428);
   const accepted = await request(app).post('/api/orders').set('Authorization', `Bearer ${token}`).send({ confirmationId: preview.body.confirmationId, extraConfirmation: true });
   assert.equal(accepted.status, 200);
+});
+
+test('cart line limits, latest preview, delivery snapshot, and successful placement cleanup are enforced', async () => {
+  const { app, token } = await appWithCommerce();
+  await request(app).post('/api/cart/items').set('Authorization', `Bearer ${token}`).send({ dishId: 'D0001', quantity: 99 });
+  const tooMany = await request(app).post('/api/cart/items').set('Authorization', `Bearer ${token}`).send({ dishId: 'D0001', quantity: 1 });
+  assert.equal(tooMany.status, 422);
+  await request(app).patch('/api/cart/items').set('Authorization', `Bearer ${token}`).send({ dishId: 'D0001', quantity: 1 });
+  const first = await request(app).post('/api/orders/preview').set('Authorization', `Bearer ${token}`);
+  const second = await request(app).post('/api/orders/preview').set('Authorization', `Bearer ${token}`);
+  const stale = await request(app).post('/api/orders').set('Authorization', `Bearer ${token}`).send({ confirmationId: first.body.confirmationId });
+  assert.equal(stale.status, 409);
+  await request(app).patch('/api/profile').set('Authorization', `Bearer ${token}`).send({ address: 'Changed delivery address' });
+  const changedLocation = await request(app).post('/api/orders').set('Authorization', `Bearer ${token}`).send({ confirmationId: second.body.confirmationId });
+  assert.equal(changedLocation.status, 409);
+  await request(app).post('/api/profile').set('Authorization', `Bearer ${token}`).send({ address: userProfile.address });
+  const fresh = await request(app).post('/api/orders/preview').set('Authorization', `Bearer ${token}`);
+  const placed = await request(app).post('/api/orders').set('Authorization', `Bearer ${token}`).send({ confirmationId: fresh.body.confirmationId });
+  assert.equal(placed.status, 200);
+  const cart = await request(app).get('/api/cart').set('Authorization', `Bearer ${token}`);
+  assert.equal(cart.body, null);
 });

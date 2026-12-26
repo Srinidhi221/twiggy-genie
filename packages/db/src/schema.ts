@@ -9,6 +9,7 @@ import {
   text,
   timestamp,
   uuid,
+  uniqueIndex,
   varchar,
 } from 'drizzle-orm/pg-core';
 import { relations, sql } from 'drizzle-orm';
@@ -74,7 +75,7 @@ export const carts = pgTable('carts', {
   restaurantId: varchar('restaurant_id', { length: 20 }).references(() => restaurants.id),
   createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
   updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
-});
+}, (table) => ({ userUnique: uniqueIndex('carts_user_id_unique').on(table.userId) }));
 
 export const cartItems = pgTable('cart_items', {
   id: uuid('id').defaultRandom().primaryKey(),
@@ -84,7 +85,7 @@ export const cartItems = pgTable('cart_items', {
   unitPrice: integer('unit_price').notNull(),
   createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
   updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
-});
+}, (table) => ({ dishUnique: uniqueIndex('cart_items_cart_id_dish_id_unique').on(table.cartId, table.dishId) }));
 
 export const orderPreviews = pgTable('order_previews', {
   id: uuid('id').defaultRandom().primaryKey(),

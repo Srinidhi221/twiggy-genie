@@ -1,4 +1,5 @@
-import { and, eq } from '@twiggy-genie/db';
+import { and, desc, eq, isNull } from '@twiggy-genie/db';
+import { drizzleSql } from '@twiggy-genie/db';
 import { carts, cartItems, dishes, orderItems, orderPreviews, orders, restaurants, db } from '@twiggy-genie/db';
 import type { CartRecord, CommerceRepository, DishRecord, OrderItemRecord, OrderPreviewRecord, OrderRecord, OrderStatus, RestaurantRecord } from './commerce-types.js';
 
@@ -27,37 +28,49 @@ export const commerceRepository: CommerceRepository = {
     return cart ? getCartById(cart.id) : null;
   },
   async createCart(userId, restaurantId) {
-    const [cart] = await db.insert(carts).values({ userId, restaurantId }).returning();
+    const [cart] = await db.insert(carts).values({ userId, restaurantId }).onConflictDoNothing({ target: carts.userId }).returning();
+    if (!cart) {
+      const [existing] = await db.select().from(carts).where(eq(carts.userId, userId)).limit(1);
+      return getCartById(existing.id);
+    }
     return { id: cart.id, userId: cart.userId, restaurantId: restaurantId, items: [] };
   },
   async clearCart(cartId) {
     await db.delete(carts).where(eq(carts.id, cartId));
   },
   async addCartItem(cartId, dishId, quantity, unitPrice) {
-    const [existing] = await db.select().from(cartItems).where(and(eq(cartItems.cartId, cartId), eq(cartItems.dishId, dishId))).limit(1);
-    if (existing) await db.update(cartItems).set({ quantity: existing.quantity + quantity, updatedAt: new Date() }).where(eq(cartItems.id, existing.id));
-    else await db.insert(cartItems).values({ cartId, dishId, quantity, unitPrice });
+    await db.insert(cartItems).values({ cartId, dishId, quantity, unitPrice }).onConflictDoUpdate({
+      target: [cartItems.cartId, cartItems.dishId],
+      set: { quantity: drizzleSql`${cartItems.quantity} + ${quantity}`, unitPrice, updatedAt: new Date() },
+    });
   },
-  async setCartItemQuantity(cartId, dishId, quantity) {
+  async setCartItemQuantity(cartId, dishId, quantity, unitPrice) {
     const [existing] = await db.select().from(cartItems).where(and(eq(cartItems.cartId, cartId), eq(cartItems.dishId, dishId))).limit(1);
     if (!existing) {
       if (quantity > 0) throw new Error('Cart item not found');
       return;
     }
     if (quantity === 0) await db.delete(cartItems).where(eq(cartItems.id, existing.id));
-    else await db.update(cartItems).set({ quantity, updatedAt: new Date() }).where(eq(cartItems.id, existing.id));
+    else await db.update(cartItems).set({ quantity, ...(unitPrice === undefined ? {} : { unitPrice }), updatedAt: new Date() }).where(eq(cartItems.id, existing.id));
   },
   async getOrderPreview(id) {
     const [row] = await db.select().from(orderPreviews).where(eq(orderPreviews.id, id)).limit(1);
+    return row ? { id: row.id, userId: row.userId, cartSnapshot: row.cartSnapshot as OrderPreviewRecord['cartSnapshot'], total: row.total, expiresAt: row.expiresAt, usedAt: row.usedAt } : null;
+  },
+  async getLatestOrderPreview(userId) {
+    const [row] = await db.select().from(orderPreviews).where(eq(orderPreviews.userId, userId)).orderBy(desc(orderPreviews.createdAt)).limit(1);
     return row ? { id: row.id, userId: row.userId, cartSnapshot: row.cartSnapshot as OrderPreviewRecord['cartSnapshot'], total: row.total, expiresAt: row.expiresAt, usedAt: row.usedAt } : null;
   },
   async createOrderPreview(input) {
     const [row] = await db.insert(orderPreviews).values(input).returning();
     return { id: row.id, userId: row.userId, cartSnapshot: row.cartSnapshot as OrderPreviewRecord['cartSnapshot'], total: row.total, expiresAt: row.expiresAt, usedAt: row.usedAt };
   },
-  async useOrderPreview(id, usedAt) { await db.update(orderPreviews).set({ usedAt }).where(eq(orderPreviews.id, id)); },
+  async useOrderPreview(id, usedAt) {
+    const rows = await db.update(orderPreviews).set({ usedAt }).where(and(eq(orderPreviews.id, id), isNull(orderPreviews.usedAt))).returning({ id: orderPreviews.id });
+    return rows.length === 1;
+  },
   async createOrder(input) {
-    const [order] = await db.insert(orders).values({ userId: input.userId, restaurantId: input.restaurantId, status: input.status, total: input.total, address: input.address, lat: input.lat, lng: input.lng }).returning();
+    const [order] = await db.insert(orders).values({ userId: input.userId, restaurantId: input.restaurantId, orderPreviewId: input.orderPreviewId, status: input.status, total: input.total, address: input.address, lat: input.lat, lng: input.lng }).returning();
     const insertedItems = [];
     for (const item of input.items) {
       const [inserted] = await db.insert(orderItems).values({ orderId: order.id, dishId: item.dishId, quantity: item.quantity, unitPrice: item.unitPrice, status: item.status }).returning();
@@ -73,6 +86,8 @@ export const commerceRepository: CommerceRepository = {
   },
   async updateOrderStatus(userId, orderId, status) {
     const [order] = await db.update(orders).set({ status, updatedAt: new Date() }).where(and(eq(orders.id, orderId), eq(orders.userId, userId))).returning();
-    return order ? this.getOrder(userId, orderId) : null;
+    if (!order) return null;
+    await db.update(orderItems).set({ status, updatedAt: new Date() }).where(eq(orderItems.orderId, orderId));
+    return this.getOrder(userId, orderId);
   },
 };

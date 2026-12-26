@@ -53,6 +53,7 @@ export type OrderPreviewRecord = {
 export type CartSnapshot = {
   restaurantId: string;
   items: Array<{ dishId: string; quantity: number; unitPrice: number }>;
+  delivery: { address: string; lat: number; lng: number };
 };
 
 export const ORDER_STATUSES = ['PLACED', 'ACCEPTED', 'PREPARING', 'OUT_FOR_DELIVERY', 'DELIVERED', 'CANCELLED'] as const;
@@ -87,11 +88,12 @@ export type CommerceRepository = {
   createCart(userId: string, restaurantId: string): Promise<CartRecord>;
   clearCart(cartId: string): Promise<void>;
   addCartItem(cartId: string, dishId: string, quantity: number, unitPrice: number): Promise<void>;
-  setCartItemQuantity(cartId: string, dishId: string, quantity: number): Promise<void>;
+  setCartItemQuantity(cartId: string, dishId: string, quantity: number, unitPrice?: number): Promise<void>;
   getOrderPreview(id: string): Promise<OrderPreviewRecord | null>;
+  getLatestOrderPreview(userId: string): Promise<OrderPreviewRecord | null>;
   createOrderPreview(input: Omit<OrderPreviewRecord, 'id'>): Promise<OrderPreviewRecord>;
-  useOrderPreview(id: string, usedAt: Date): Promise<void>;
-  createOrder(input: Omit<OrderRecord, 'id' | 'items'> & { items: OrderItemRecord[] }): Promise<OrderRecord>;
+  useOrderPreview(id: string, usedAt: Date): Promise<boolean>;
+  createOrder(input: Omit<OrderRecord, 'id' | 'items'> & { orderPreviewId?: string; items: OrderItemRecord[] }): Promise<OrderRecord>;
   getOrder(userId: string, orderId: string): Promise<OrderRecord | null>;
   updateOrderStatus(userId: string, orderId: string, status: OrderStatus): Promise<OrderRecord | null>;
 };

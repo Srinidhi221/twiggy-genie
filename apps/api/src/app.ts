@@ -46,7 +46,12 @@ export function createApp(options: AppOptions = {}) {
       }
       const passwordHash = await bcrypt.hash(input.password, 12);
       const { email, password: _password, ...profile } = input;
-      const user = await repository.createUser({ email, passwordHash, profile });
+      const location = DEFAULT_LOCATIONS[input.city];
+      if (!location) {
+        res.status(422).json({ error: 'Unsupported city', supportedCities: Object.keys(DEFAULT_LOCATIONS) });
+        return;
+      }
+      const user = await repository.createUser({ email, passwordHash, profile: { ...profile, ...location } });
       res.status(201).json({ token: signToken(user.id, jwtSecret), user: publicUser(user) });
     } catch (error) { next(error); }
   });
@@ -75,7 +80,12 @@ export function createApp(options: AppOptions = {}) {
   app.patch('/api/profile', requireAuth, async (req: AuthenticatedRequest, res: Response, next) => {
     try {
       const patch = parseBody(profilePatchSchema, req.body);
-      const user = await repository.updateProfile(req.userId!, patch);
+      const location = patch.city ? DEFAULT_LOCATIONS[patch.city] : undefined;
+      if (patch.city && !location) {
+        res.status(422).json({ error: 'Unsupported city', supportedCities: Object.keys(DEFAULT_LOCATIONS) });
+        return;
+      }
+      const user = await repository.updateProfile(req.userId!, { ...patch, ...(location && patch.lat === undefined && patch.lng === undefined ? location : {}) });
       if (!user) { res.status(404).json({ error: 'User not found' }); return; }
       res.json({ user: publicUser(user) });
     } catch (error) { next(error); }
