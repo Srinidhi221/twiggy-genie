@@ -180,3 +180,14 @@ test('requires a bearer token for every Streamable HTTP request', async () => {
   const valid = await request(app).post('/mcp').set('Authorization', `Bearer ${signToken(user.id, secret)}`).set('Accept', 'application/json, text/event-stream').send(initialize);
   assert.equal(valid.status, 200);
 });
+
+test('MCP health and CORS preflight are public, but MCP requests remain authenticated', async () => {
+  const app = createMcpApp({ jwtSecret: secret, users: users(), commerce: commerce(), corsOrigins: 'https://genie.example' });
+  const health = await request(app).get('/health').set('Origin', 'https://genie.example');
+  assert.equal(health.status, 200);
+  assert.equal(health.headers['access-control-allow-origin'], 'https://genie.example');
+  const preflight = await request(app).options('/mcp').set('Origin', 'https://genie.example');
+  assert.equal(preflight.status, 204);
+  const missing = await request(app).post('/mcp').set('Origin', 'https://genie.example').send({ jsonrpc: '2.0', id: 2, method: 'initialize', params: { protocolVersion: '2025-03-26', capabilities: {}, clientInfo: { name: 'test', version: '1' } } });
+  assert.equal(missing.status, 401);
+});

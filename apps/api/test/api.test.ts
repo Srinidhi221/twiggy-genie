@@ -40,6 +40,18 @@ test('root and health endpoints confirm the API is running', async () => {
   assert.equal(health.body.status, 'ok');
 });
 
+test('health and public eval token support configured CORS while other origins are blocked', async () => {
+  const app = createApp({ repository: testRepository(), jwtSecret: 'test-secret-that-is-long-enough', corsOrigins: 'https://genie.example,https://preview.example' });
+  const preflight = await request(app).options('/api/eval/token').set('Origin', 'https://genie.example');
+  assert.equal(preflight.status, 204);
+  assert.equal(preflight.headers['access-control-allow-origin'], 'https://genie.example');
+  const blocked = await request(app).get('/health').set('Origin', 'https://evil.example');
+  assert.equal(blocked.status, 403);
+  const evalToken = await request(app).post('/api/eval/token').set('Origin', 'https://genie.example').send({ diet: 'veg', allergens: [], city: 'Bengaluru', budget: 500 });
+  assert.equal(evalToken.status, 201);
+  assert.equal(evalToken.headers['access-control-allow-origin'], 'https://genie.example');
+});
+
 test('sign up, get profile, update profile, and log in', async () => {
   const app = createApp({ repository: testRepository(), jwtSecret: 'test-secret-that-is-long-enough' });
   const signup = await request(app).post('/api/auth/signup').send({ email: 'USER@EXAMPLE.COM', password: 'password123', ...profile });

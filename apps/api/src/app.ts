@@ -7,10 +7,11 @@ import { authMiddleware, signToken, type AuthenticatedRequest } from './auth.js'
 import { userRepository } from './repository.js';
 import { commerceRepository } from './commerce-repository.js';
 import { commerceErrorHandler, commerceRouter } from './commerce-routes.js';
+import { corsMiddleware } from './cors.js';
 import { evalTokenSchema, loginSchema, profilePatchSchema, signupSchema } from './validation.js';
 import type { Profile, UserRepository } from './types.js';
 
-export type AppOptions = { repository?: UserRepository; jwtSecret?: string; commerceRepository?: Parameters<typeof commerceRouter>[0] };
+export type AppOptions = { repository?: UserRepository; jwtSecret?: string; commerceRepository?: Parameters<typeof commerceRouter>[0]; corsOrigins?: string };
 
 function publicUser(user: { id: string; email: string; profile: Profile }) {
   return { id: user.id, email: user.email, ...user.profile };
@@ -27,6 +28,7 @@ export function createApp(options: AppOptions = {}) {
   if (!jwtSecret || jwtSecret.length < 16) throw new Error('JWT_SECRET must be at least 16 characters');
 
   const app = express();
+  app.use(corsMiddleware(options.corsOrigins));
   app.use(express.json({ limit: '32kb' }));
 
   app.get('/', (_req, res) => {
