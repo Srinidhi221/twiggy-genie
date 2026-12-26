@@ -41,13 +41,15 @@ function parseDataStream(body) {
   const toolCalls = [];
   const texts = [];
   const errors = [];
+  let usage;
   for (const event of events) {
     const type = String(event.type ?? '');
     if (type.includes('tool') || type.includes('function')) toolCalls.push(event);
     if (type === 'text-delta' || type === 'text') texts.push(event.delta ?? event.text ?? event.content ?? '');
     if (type === 'error') errors.push(event.errorText ?? 'Agent stream error');
+    if (type === 'finish' && event.messageMetadata) usage = event.messageMetadata;
   }
-  return { events, toolCalls, text: texts.join(' '), errors };
+  return { events, toolCalls, text: texts.join(' '), errors, usage };
 }
 
 function toolNames(events) {
@@ -100,7 +102,7 @@ async function runIntent(intent) {
   if (intent.id === 1 && process.env.DEBUG_STREAM === '1') await writeFile(path.join(outputDir, 'debug-stream.txt'), body);
   if (parsed.errors.length) return { id: intent.id, latencyMs, infrastructureError: `agent stream error: ${parsed.errors.join('; ')}` };
   const assessment = evaluateIntent(intent, parsed, body);
-  return { id: intent.id, latencyMs, toolCalls: toolNames(parsed.toolCalls).length, toolNames: toolNames(parsed.toolCalls), taskSuccess: assessment.success, constraintViolations: assessment.constraintViolations, failures: assessment.failures, responseText: parsed.text.slice(0, 1000) };
+  return { id: intent.id, latencyMs, toolCalls: toolNames(parsed.toolCalls).length, toolNames: toolNames(parsed.toolCalls), taskSuccess: assessment.success, constraintViolations: assessment.constraintViolations, failures: assessment.failures, usage: parsed.usage ?? null, responseText: parsed.text.slice(0, 1000) };
 }
 
 const intents = JSON.parse(await readFile(path.join(root, 'data', 'twiggy_genie_v1', 'intents.json'), 'utf8')).slice(0, limit);
@@ -120,8 +122,10 @@ const metrics = {
   constraintViolations: productResults.reduce((sum, result) => sum + (result.constraintViolations ?? 0), 0),
   averageToolCalls: productResults.length ? productResults.reduce((sum, result) => sum + (result.toolCalls ?? 0), 0) / productResults.length : 0,
   averageLatencyMs: productResults.length ? productResults.reduce((sum, result) => sum + (result.latencyMs ?? 0), 0) / productResults.length : 0,
-  cost: null,
-  costNote: 'Gemini usage/cost is not exposed by the UI stream; no cost was invented.',
+  totalInputTokens: productResults.reduce((sum, result) => sum + (result.usage?.inputTokens ?? 0), 0),
+  totalOutputTokens: productResults.reduce((sum, result) => sum + (result.usage?.outputTokens ?? 0), 0),
+  cost: productResults.some((result) => result.usage?.costRatesConfigured) ? productResults.reduce((sum, result) => sum + (result.usage?.estimatedCostUsd ?? 0), 0) : null,
+  costNote: productResults.some((result) => result.usage?.costRatesConfigured) ? 'Estimated from server-configured LLM_INPUT_COST_PER_MILLION and LLM_OUTPUT_COST_PER_MILLION.' : 'Set LLM_INPUT_COST_PER_MILLION and LLM_OUTPUT_COST_PER_MILLION to report estimated cost; no cost was invented.',
   infrastructureErrors: infrastructureErrors.length,
 };
 await mkdir(outputDir, { recursive: true });

@@ -44,6 +44,7 @@ None. The 25-intent pre/post runs were blocked entirely by Gemini connectivity a
 - **B25 Medium:** Failed tools looked successful. Tool rendering now shows blocked/error status and details.
 - **B26 Low:** Raw JSON/internal ids crowded chat. Tool output is collapsed and rendered as human-readable summaries/details.
 - **B27 High:** Chat errors were generic. provider/network/rate-limit failures now map to helpful server-generated messages.
+- **B28 Medium:** Ambiguous first-turn requests relied only on the model prompt to ask a clarification. The Web chat route now performs a server-side ambiguity preflight and returns exactly one clarification before any model or tool call.
 
 ## Not a bug
 

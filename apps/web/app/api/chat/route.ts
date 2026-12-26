@@ -1,11 +1,13 @@
 import { cookies } from 'next/headers';
+import crypto from 'node:crypto';
 import path from 'node:path';
 import { config } from 'dotenv';
 import { createGoogleGenerativeAI } from '@ai-sdk/google';
-import { convertToModelMessages, stepCountIs, streamText, tool, type UIMessage } from 'ai';
+import { convertToModelMessages, createUIMessageStream, createUIMessageStreamResponse, stepCountIs, streamText, tool, type UIMessage } from 'ai';
 import { z } from 'zod';
 import { callMcpTool } from '../../../lib/server';
 import { canPlaceAfterNextUserMessage } from '../../../lib/confirmation';
+import { needsClarification } from '../../../lib/clarification';
 
 config({ path: path.resolve(process.cwd(), '../../.env') });
 
@@ -28,6 +30,19 @@ export async function POST(request: Request) {
   if (!process.env.LLM_API_KEY) return new Response('LLM_API_KEY is not configured on the server', { status: 503 });
   const body = await request.json() as { messages?: UIMessage[] };
   const messages = body.messages ?? [];
+  const clarification = needsClarification(messages);
+  if (clarification) {
+    const messageId = crypto.randomUUID();
+    return createUIMessageStreamResponse({
+      stream: createUIMessageStream({ execute: ({ writer }) => {
+        writer.write({ type: 'start', messageId });
+        writer.write({ type: 'text-start', id: messageId });
+        writer.write({ type: 'text-delta', id: messageId, delta: clarification });
+        writer.write({ type: 'text-end', id: messageId });
+        writer.write({ type: 'finish', finishReason: 'stop' });
+      } }),
+    });
+  }
   const apiBase = process.env.API_BASE_URL ?? 'http://localhost:3000';
   let profileContext = '';
   try {
@@ -62,5 +77,22 @@ export async function POST(request: Request) {
       console.error('Genie model error:', error instanceof Error ? error.message : String(error));
     },
   });
-  return result.toUIMessageStreamResponse({ onError: clientErrorMessage });
+  return result.toUIMessageStreamResponse({
+    onError: clientErrorMessage,
+    messageMetadata: ({ part }) => {
+      if (part.type !== 'finish') return undefined;
+      const usage = part.totalUsage;
+      const inputRate = Number(process.env.LLM_INPUT_COST_PER_MILLION ?? 0);
+      const outputRate = Number(process.env.LLM_OUTPUT_COST_PER_MILLION ?? 0);
+      const inputTokens = usage.inputTokens ?? 0;
+      const outputTokens = usage.outputTokens ?? 0;
+      return {
+        inputTokens,
+        outputTokens,
+        totalTokens: usage.totalTokens ?? inputTokens + outputTokens,
+        estimatedCostUsd: (inputTokens * inputRate + outputTokens * outputRate) / 1_000_000,
+        costRatesConfigured: inputRate > 0 || outputRate > 0,
+      };
+    },
+  });
 }
