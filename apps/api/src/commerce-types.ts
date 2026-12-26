@@ -85,6 +85,7 @@ export type CommerceRepository = {
   getDish(id: string): Promise<DishRecord | null>;
   getCart(userId: string): Promise<CartRecord | null>;
   createCart(userId: string, restaurantId: string): Promise<CartRecord>;
+  clearCart(cartId: string): Promise<void>;
   addCartItem(cartId: string, dishId: string, quantity: number, unitPrice: number): Promise<void>;
   setCartItemQuantity(cartId: string, dishId: string, quantity: number): Promise<void>;
   getOrderPreview(id: string): Promise<OrderPreviewRecord | null>;

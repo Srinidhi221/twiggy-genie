@@ -34,7 +34,20 @@ function snapshot(cart: CartRecord): CartSnapshot {
 }
 
 function sameSnapshot(a: CartSnapshot, b: CartSnapshot): boolean {
-  return JSON.stringify(a) === JSON.stringify(b);
+  if (a.restaurantId !== b.restaurantId || a.items.length !== b.items.length) return false;
+
+  const normalizeItems = (items: CartSnapshot['items']) => [...items]
+    .map(({ dishId, quantity, unitPrice }) => ({ dishId, quantity, unitPrice }))
+    .sort((left, right) => left.dishId.localeCompare(right.dishId));
+
+  const left = normalizeItems(a.items);
+  const right = normalizeItems(b.items);
+  return left.every((item, index) => {
+    const other = right[index];
+    return item.dishId === other.dishId
+      && item.quantity === other.quantity
+      && item.unitPrice === other.unitPrice;
+  });
 }
 
 export class CommerceService {
@@ -71,7 +84,7 @@ export class CommerceService {
     return { restaurant, dishes };
   }
 
-  async addToCart(userId: string, dishId: string, quantity: number) {
+  async addToCart(userId: string, dishId: string, quantity: number, replaceCart = false) {
     const user = await this.user(userId);
     const dish = await this.repository.getDish(dishId);
     if (!dish) throw new CommerceError(404, 'Dish not found');
@@ -80,10 +93,20 @@ export class CommerceService {
     if (!restaurant) throw new CommerceError(404, 'Restaurant not found');
     if (!restaurant.isOpen) throw new CommerceError(409, 'Closed restaurants cannot take orders');
     const cart = await this.repository.getCart(userId);
-    if (cart && cart.restaurantId !== restaurant.id) throw new CommerceError(409, 'A cart can contain dishes from only one restaurant');
-    const activeCart = cart ?? await this.repository.createCart(userId, restaurant.id);
+    if (cart && cart.restaurantId !== restaurant.id) {
+      if (!replaceCart) throw new CommerceError(409, 'Your cart contains another restaurant. Confirm that you want to replace it before adding this dish.');
+      await this.repository.clearCart(cart.id);
+    }
+    const activeCart = (cart && cart.restaurantId === restaurant.id) ? cart : await this.repository.createCart(userId, restaurant.id);
     await this.repository.addCartItem(activeCart.id, dish.id, quantity, dish.price);
     return this.repository.getCart(userId);
+  }
+
+  async clearCart(userId: string) {
+    await this.user(userId);
+    const cart = await this.repository.getCart(userId);
+    if (cart) await this.repository.clearCart(cart.id);
+    return null;
   }
 
   async getCart(userId: string) {

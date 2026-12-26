@@ -45,6 +45,7 @@ function commerce(): CommerceRepository & { restaurant: RestaurantRecord; dish: 
     async getRestaurant(id) { return id === restaurant.id ? restaurant : null; }, async getDish(id) { return dishes.find((item) => item.id === id) ?? null; },
     async getCart(userId) { return [...carts.values()].find((cart) => cart.userId === userId) ?? null; },
     async createCart(userId, restaurantId) { const cart = { id: randomUUID(), userId, restaurantId, items: [] }; carts.set(cart.id, cart); return cart; },
+    async clearCart(cartId) { carts.delete(cartId); },
     async addCartItem(cartId, dishId, quantity, unitPrice) { const cart = carts.get(cartId)!; const item = cart.items.find((entry) => entry.dishId === dishId); if (item) item.quantity += quantity; else cart.items.push({ id: randomUUID(), dishId, quantity, unitPrice }); },
     async setCartItemQuantity(cartId, dishId, quantity) { const cart = carts.get(cartId)!; const item = cart.items.find((entry) => entry.dishId === dishId); if (item && quantity === 0) cart.items = cart.items.filter((entry) => entry !== item); else if (item) item.quantity = quantity; },
     async getOrderPreview(id) { return previews.get(id) ?? null; },
@@ -68,7 +69,7 @@ async function connectedClient() {
 test('registers all commerce tools and enforces preview before placing orders', async () => {
   const client = await connectedClient();
   const listed = await client.listTools();
-  assert.deepEqual(listed.tools.map((tool) => tool.name), ['search_restaurants', 'get_menu', 'add_to_cart', 'view_cart', 'set_cart_item_quantity', 'preview_order', 'place_order', 'track_order', 'cancel_order']);
+  assert.deepEqual(listed.tools.map((tool) => tool.name), ['search_restaurants', 'get_menu', 'add_to_cart', 'clear_cart', 'view_cart', 'set_cart_item_quantity', 'preview_order', 'place_order', 'track_order', 'cancel_order']);
 
   const withoutPreview = await client.callTool({ name: 'place_order', arguments: { confirmationId: randomUUID() } });
   assert.equal(withoutPreview.isError, true);
@@ -83,6 +84,8 @@ test('registers all commerce tools and enforces preview before placing orders', 
   const trackedId = (placed.structuredContent as { id: string }).id;
   const tracked = await client.callTool({ name: 'track_order', arguments: { orderId: trackedId } });
   assert.equal((tracked.structuredContent as { status: string }).status, 'PLACED');
+  const cleared = await client.callTool({ name: 'clear_cart', arguments: {} });
+  assert.equal((cleared.structuredContent as { cart: unknown }).cart, null);
   await client.close();
 });
 

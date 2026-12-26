@@ -13,6 +13,7 @@ export const searchQuerySchema = z.object({
 export const addCartItemSchema = z.object({
   dishId: z.string().trim().min(1).max(20),
   quantity: z.number().int().positive().max(99),
+  replaceCart: z.boolean().optional().default(false),
 }).strict();
 
 export const setCartItemSchema = z.object({

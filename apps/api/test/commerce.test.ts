@@ -40,10 +40,30 @@ function createCommerceRepository(): CommerceRepository & { restaurants: Restaur
     async getDish(id) { return dishes.find((dish) => dish.id === id) ?? null; },
     async getCart(userId) { return [...carts.values()].find((cart) => cart.userId === userId) ?? null; },
     async createCart(userId, restaurantId) { const cart = { id: randomUUID(), userId, restaurantId, items: [] }; carts.set(cart.id, cart); return cart; },
+    async clearCart(cartId) { carts.delete(cartId); },
     async addCartItem(cartId, dishId, quantity, unitPrice) { const cart = carts.get(cartId)!; const item = cart.items.find((entry) => entry.dishId === dishId); if (item) item.quantity += quantity; else cart.items.push({ id: randomUUID(), dishId, quantity, unitPrice }); },
     async setCartItemQuantity(cartId, dishId, quantity) { const item = carts.get(cartId)!.items.find((entry) => entry.dishId === dishId); if (item && quantity === 0) carts.get(cartId)!.items = carts.get(cartId)!.items.filter((entry) => entry !== item); else if (item) item.quantity = quantity; },
     async getOrderPreview(id) { return previews.get(id) ?? null; },
-    async createOrderPreview(input) { const preview = { ...input, id: randomUUID() }; previews.set(preview.id, preview); return preview; },
+    async createOrderPreview(input) {
+      // Simulate JSONB returning object keys in a different order than the insert.
+      const preview = {
+        id: randomUUID(),
+        userId: input.userId,
+        cartSnapshot: {
+          items: input.cartSnapshot.items.map((item) => ({
+            unitPrice: item.unitPrice,
+            quantity: item.quantity,
+            dishId: item.dishId,
+          })),
+          restaurantId: input.cartSnapshot.restaurantId,
+        },
+        total: input.total,
+        expiresAt: input.expiresAt,
+        usedAt: input.usedAt,
+      };
+      previews.set(preview.id, preview);
+      return preview;
+    },
     async useOrderPreview(id, usedAt) { previews.get(id)!.usedAt = usedAt; },
     async createOrder(input) { const order = { ...input, id: randomUUID() }; orders.set(order.id, order); return order; },
     async getOrder(userId, orderId) { const order = orders.get(orderId); return order?.userId === userId ? order : null; },
@@ -80,6 +100,19 @@ test('cart is single-restaurant and closed restaurants cannot take orders', asyn
   assert.equal(secondRestaurant.status, 409);
   const closedMenuDish = await request(app).post('/api/cart/items').set('Authorization', `Bearer ${token}`).send({ dishId: 'D0004', quantity: 1 });
   assert.equal(closedMenuDish.status, 409);
+});
+
+test('cart replacement requires explicit confirmation and clears the old restaurant cart', async () => {
+  const { app, token, commerce } = await appWithCommerce();
+  commerce.restaurants.push({ id: 'R003', name: 'Open Mumbai', city: 'Mumbai', cuisine: 'Chinese', description: 'Open second restaurant', lat: 19.076, lng: 72.8777, rating: 4.5, openHours: '10:00-22:00', isOpen: true, priceBand: 2 });
+  commerce.dishes.push({ id: 'D0005', restaurantId: 'R003', name: 'Second Restaurant Dish', vegType: 'veg', jainFriendly: true, spiceLevel: 1, allergens: [], price: 300, prepMinutes: 10, rating: 4.4 });
+  await request(app).post('/api/cart/items').set('Authorization', `Bearer ${token}`).send({ dishId: 'D0001', quantity: 1 });
+  const rejected = await request(app).post('/api/cart/items').set('Authorization', `Bearer ${token}`).send({ dishId: 'D0005', quantity: 1 });
+  assert.equal(rejected.status, 409);
+  const replaced = await request(app).post('/api/cart/items').set('Authorization', `Bearer ${token}`).send({ dishId: 'D0005', quantity: 1, replaceCart: true });
+  assert.equal(replaced.status, 200);
+  assert.equal(replaced.body.restaurantId, 'R003');
+  assert.deepEqual(replaced.body.items.map((item: { dishId: string }) => item.dishId), ['D0005']);
 });
 
 test('cart rejects allergen and diet violations', async () => {

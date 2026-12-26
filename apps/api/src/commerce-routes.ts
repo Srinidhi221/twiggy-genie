@@ -21,7 +21,8 @@ export function commerceRouter(repository: CommerceRepository, users: UserReposi
   router.get('/restaurants', handler(async (req) => (await service.search(req.userId!, searchQuerySchema.parse(req.query))).restaurants));
   router.get('/dishes', handler(async (req) => (await service.search(req.userId!, searchQuerySchema.parse(req.query))).dishes));
   router.get('/restaurants/:restaurantId/menu', handler(async (req) => service.getMenu(req.userId!, String(req.params.restaurantId))));
-  router.post('/cart/items', handler(async (req) => { const input = addCartItemSchema.parse(req.body); return service.addToCart(req.userId!, input.dishId, input.quantity); }));
+  router.post('/cart/items', handler(async (req) => { const input = addCartItemSchema.parse(req.body); return service.addToCart(req.userId!, input.dishId, input.quantity, input.replaceCart); }));
+  router.delete('/cart', handler(async (req) => service.clearCart(req.userId!)));
   router.patch('/cart/items', handler(async (req) => { const input = setCartItemSchema.parse(req.body); return service.setCartItemQuantity(req.userId!, input.dishId, input.quantity); }));
   router.get('/cart', handler(async (req) => service.getCart(req.userId!)));
   router.post('/orders/preview', handler(async (req) => service.previewOrder(req.userId!)));

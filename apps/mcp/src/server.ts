@@ -47,10 +47,16 @@ export function createMcpServer(userId: string, users: UserRepository, repositor
   }, async ({ restaurantId }) => run(() => commerce.getMenu(userId, restaurantId)));
 
   server.registerTool('add_to_cart', {
-    description: 'Add an eligible dish to the authenticated user cart. A cart can contain one restaurant only.',
+    description: 'Add an eligible dish to the authenticated user cart. A cart can contain one restaurant only. Set replaceCart true only after the user explicitly confirms replacing the current cart.',
     inputSchema: addCartItemSchema.shape,
     outputSchema: cartOutput.shape,
-  }, async (input) => run(async () => ({ cart: await commerce.addToCart(userId, input.dishId, input.quantity) })));
+  }, async (input) => run(async () => ({ cart: await commerce.addToCart(userId, input.dishId, input.quantity, input.replaceCart) })));
+
+  server.registerTool('clear_cart', {
+    description: 'Clear the authenticated user cart. Use only when the user explicitly asks to clear or replace it.',
+    inputSchema: {},
+    outputSchema: cartOutput.shape,
+  }, async () => run(async () => ({ cart: await commerce.clearCart(userId) })));
 
   server.registerTool('view_cart', {
     description: 'View the authenticated user cart.',

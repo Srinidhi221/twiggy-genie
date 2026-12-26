@@ -30,6 +30,9 @@ export const commerceRepository: CommerceRepository = {
     const [cart] = await db.insert(carts).values({ userId, restaurantId }).returning();
     return { id: cart.id, userId: cart.userId, restaurantId: restaurantId, items: [] };
   },
+  async clearCart(cartId) {
+    await db.delete(carts).where(eq(carts.id, cartId));
+  },
   async addCartItem(cartId, dishId, quantity, unitPrice) {
     const [existing] = await db.select().from(cartItems).where(and(eq(cartItems.cartId, cartId), eq(cartItems.dishId, dishId))).limit(1);
     if (existing) await db.update(cartItems).set({ quantity: existing.quantity + quantity, updatedAt: new Date() }).where(eq(cartItems.id, existing.id));
