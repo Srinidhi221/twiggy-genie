@@ -8,8 +8,9 @@ export function redactToolOutput(value: unknown): unknown {
     .map(([key, item]) => [key, redactToolOutput(item)]));
 }
 
-export function toolSummary(name: string, state?: string): string {
+export function toolSummary(name: string, state?: string, output?: unknown): string {
   if (state !== 'output-available') return 'Working…';
+  if (output && typeof output === 'object' && ('isError' in output || 'blocked' in output || 'error' in output)) return `! ${name.replaceAll('_', ' ')} blocked`;
   const summaries: Record<string, string> = {
     add_to_cart: '✓ Added to cart',
     clear_cart: '✓ Cart cleared',
@@ -27,6 +28,8 @@ export function toolSummary(name: string, state?: string): string {
 
 export function toolDetails(name: string, value: unknown): string {
   const result = value && typeof value === 'object' ? value as Record<string, unknown> : {};
+  if (typeof result.message === 'string') return result.message;
+  if (typeof result.error === 'string') return result.error;
   if (name === 'search_restaurants') {
     const restaurants = Array.isArray(result.restaurants) ? result.restaurants as Array<Record<string, unknown>> : [];
     return restaurants.length ? restaurants.slice(0, 5).map((item) => `${String(item.name ?? 'Restaurant')} · ${String(item.city ?? '')}`).join(' | ') : 'No matching restaurants found.';

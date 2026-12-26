@@ -16,4 +16,10 @@ test('allows only one explicit positive next user confirmation', () => {
   assert.equal(canPlaceAfterNextUserMessage([preview, { role: 'user', parts: [{ type: 'text', text: 'No, do not place it.' }] }], id), false);
   assert.equal(canPlaceAfterNextUserMessage([preview, { role: 'user', parts: [{ type: 'text', text: 'What is the ETA?' }] }], id), false);
   assert.equal(canPlaceAfterNextUserMessage([preview, { role: 'user', parts: [{ type: 'text', text: 'Yes.' }] }, { role: 'user', parts: [{ type: 'text', text: 'Actually cancel.' }] }], id), false);
+  assert.equal(canPlaceAfterNextUserMessage([preview, { role: 'user', parts: [{ type: 'text', text: 'Yes, make it two.' }] }], id), false);
+  assert.equal(canPlaceAfterNextUserMessage([preview, { role: 'user', parts: [{ type: 'text', text: 'What is the ETA?' }] }, { role: 'user', parts: [{ type: 'text', text: 'Yes, confirm and place the order.' }] }], id), true);
+  assert.equal(canPlaceAfterNextUserMessage([preview, { role: 'assistant', parts: [{ type: 'tool-add_to_cart', state: 'output-available' }] }, { role: 'user', parts: [{ type: 'text', text: 'Yes, confirm and place it.' }] }], id), false);
+  const highPreview = { role: 'assistant', parts: [{ type: 'tool-preview_order', output: { confirmationId: id, total: 2500, requiresExtraConfirmation: true } }] };
+  assert.equal(canPlaceAfterNextUserMessage([highPreview, { role: 'user', parts: [{ type: 'text', text: 'Yes, place the order.' }] }], id), false);
+  assert.equal(canPlaceAfterNextUserMessage([highPreview, { role: 'user', parts: [{ type: 'text', text: 'Yes, I confirm the total of Rs 2500.' }] }], id), true);
 });

@@ -1,5 +1,10 @@
 {
-  "/api/profile/route": "app/api/profile/route.js",
+  "/api/auth/login/route": "app/api/auth/login/route.js",
+  "/_not-found/page": "app/_not-found/page.js",
   "/api/cart/route": "app/api/cart/route.js",
+  "/api/auth/signup/route": "app/api/auth/signup/route.js",
+  "/api/auth/logout/route": "app/api/auth/logout/route.js",
+  "/api/profile/route": "app/api/profile/route.js",
+  "/api/chat/route": "app/api/chat/route.js",
   "/page": "app/page.js"
 }
