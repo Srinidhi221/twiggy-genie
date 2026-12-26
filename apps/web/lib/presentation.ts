@@ -40,7 +40,8 @@ export function toolDetails(name: string, value: unknown): string {
     return `${String(restaurant?.name ?? 'Restaurant')}: ${dishes.slice(0, 6).map((item) => `${String(item.name ?? 'Dish')} ₹${String(item.price ?? '')}`).join(', ') || 'No eligible dishes found.'}`;
   }
   if (name === 'preview_order') return `Total ₹${String(result.total ?? '')}${result.requiresExtraConfirmation ? ' · Extra confirmation required' : ''}`;
-  if (name === 'place_order' || name === 'track_order' || name === 'cancel_order') return `Status: ${String(result.status ?? 'updated')}${result.total ? ` · Total ₹${String(result.total)}` : ''}`;
+  if (name === 'place_order') return `Order placed successfully · Status: ${String(result.status ?? 'PLACED')}${result.total ? ` · Total ₹${String(result.total)}` : ''}`;
+  if (name === 'track_order' || name === 'cancel_order') return `Status: ${String(result.status ?? 'updated')}${result.total ? ` · Total ₹${String(result.total)}` : ''}`;
   if (name === 'view_cart' || name === 'add_to_cart' || name === 'set_cart_item_quantity') {
     const cart = result.cart as Record<string, unknown> | null | undefined;
     const items = Array.isArray(cart?.items) ? cart.items.length : 0;

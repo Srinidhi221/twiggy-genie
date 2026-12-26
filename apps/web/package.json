@@ -7,7 +7,7 @@
     "dev": "next dev -p 3002",
     "build": "next build",
     "start": "next start -p 3002",
-    "test": "npm run build && tsx --test test/confirmation.test.ts test/presentation.test.ts"
+    "test": "npm run build && tsx --test test/confirmation.test.ts test/presentation.test.ts test/retry.test.ts"
   },
   "dependencies": {
     "@ai-sdk/google": "^2.0.0",
