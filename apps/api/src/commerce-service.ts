@@ -64,6 +64,11 @@ function sameSnapshot(a: CartSnapshot, b: CartSnapshot): boolean {
   });
 }
 
+function publicOrder(order: OrderRecord) {
+  const { createdAt: _createdAt, orderPreviewId: _orderPreviewId, ...result } = order as OrderRecord & { orderPreviewId?: string };
+  return result;
+}
+
 export class CommerceService {
   constructor(private readonly repository: CommerceRepository, private readonly users: { findById(id: string): Promise<CommerceUser | null> }, private readonly clock = () => Date.now()) {}
 
@@ -197,8 +202,7 @@ export class CommerceService {
     if (!claimed) throw new CommerceError(409, 'Confirmation has already been used');
     const order = await this.repository.createOrder({ userId, restaurantId: cart.restaurantId, orderPreviewId: preview.id, status: 'PLACED', total: preview.total, address: user.profile.address, lat: user.profile.lat, lng: user.profile.lng, items: cart.items.map((item) => ({ id: crypto.randomUUID(), dishId: item.dishId, quantity: item.quantity, unitPrice: item.unitPrice, status: 'PLACED' })) });
     await this.repository.clearCart(cart.id);
-    const { orderPreviewId: _orderPreviewId, ...publicOrder } = order as OrderRecord & { orderPreviewId?: string };
-    return publicOrder;
+    return publicOrder(order);
   }
 
   async trackOrder(userId: string, orderId: string) {
@@ -206,20 +210,21 @@ export class CommerceService {
     if (!order) throw new CommerceError(404, 'Order not found');
     const status = effectiveOrderStatus(order.status, order.createdAt, this.clock());
     const synced = status === order.status ? order : await this.repository.updateOrderStatus(userId, orderId, status);
-    const { orderPreviewId: _orderPreviewId, ...publicOrder } = synced as OrderRecord & { orderPreviewId?: string };
-    return publicOrder;
+    return publicOrder(synced!);
   }
 
   async simulateOrder(userId: string, orderId: string) {
     const order = await this.trackOrder(userId, orderId);
     const next = STATUS_FLOW[STATUS_FLOW.indexOf(order.status) + 1];
     if (!next) throw new CommerceError(409, 'Order cannot advance from its current status');
-    return this.repository.updateOrderStatus(userId, orderId, next);
+    const updated = await this.repository.updateOrderStatus(userId, orderId, next);
+    return publicOrder(updated!);
   }
 
   async cancelOrder(userId: string, orderId: string) {
     const order = await this.trackOrder(userId, orderId);
     if (order.status === 'DELIVERED' || order.status === 'CANCELLED') throw new CommerceError(409, 'Order cannot be cancelled in its current status');
-    return this.repository.updateOrderStatus(userId, orderId, 'CANCELLED');
+    const updated = await this.repository.updateOrderStatus(userId, orderId, 'CANCELLED');
+    return publicOrder(updated!);
   }
 }

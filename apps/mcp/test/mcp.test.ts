@@ -52,7 +52,7 @@ function commerce(): CommerceRepository & { restaurant: RestaurantRecord; dish: 
     async createOrderPreview(input) { const preview = { ...input, id: randomUUID() }; previews.set(preview.id, preview); return preview; },
     async getLatestOrderPreview(userId) { return [...previews.values()].filter((preview) => preview.userId === userId).sort((a, b) => b.expiresAt.getTime() - a.expiresAt.getTime())[0] ?? null; },
     async useOrderPreview(id, usedAt) { const preview = previews.get(id); if (!preview || preview.usedAt) return false; preview.usedAt = usedAt; return true; },
-    async createOrder(input) { const order = { ...input, id: randomUUID() }; orders.set(order.id, order); return order; },
+    async createOrder(input) { const order = { ...input, id: randomUUID(), createdAt: new Date() }; orders.set(order.id, order); return order; },
     async getOrder(userId, orderId) { const order = orders.get(orderId); return order?.userId === userId ? order : null; },
     async updateOrderStatus(userId, orderId, status: OrderStatus) { const order = orders.get(orderId); if (!order || order.userId !== userId) return null; order.status = status; return order; },
   };
@@ -82,9 +82,15 @@ test('registers all commerce tools and enforces preview before placing orders', 
   const confirmationId = (preview.structuredContent as { confirmationId: string }).confirmationId;
   const placed = await client.callTool({ name: 'place_order', arguments: { confirmationId } });
   assert.equal(placed.isError, undefined);
+  assert.equal('createdAt' in (placed.structuredContent as object), false);
   const trackedId = (placed.structuredContent as { id: string }).id;
   const tracked = await client.callTool({ name: 'track_order', arguments: { orderId: trackedId } });
   assert.equal((tracked.structuredContent as { status: string }).status, 'PLACED');
+  assert.equal('createdAt' in (tracked.structuredContent as object), false);
+  const cancelled = await client.callTool({ name: 'cancel_order', arguments: { orderId: trackedId } });
+  assert.equal(cancelled.isError, undefined);
+  assert.equal((cancelled.structuredContent as { status: string }).status, 'CANCELLED');
+  assert.equal('createdAt' in (cancelled.structuredContent as object), false);
   const cleared = await client.callTool({ name: 'clear_cart', arguments: {} });
   assert.equal((cleared.structuredContent as { cart: unknown }).cart, null);
   await client.close();
