@@ -5,7 +5,7 @@ import { config } from 'dotenv';
 import { createGoogleGenerativeAI } from '@ai-sdk/google';
 import { convertToModelMessages, createUIMessageStream, createUIMessageStreamResponse, hasToolCall, stepCountIs, streamText, tool, type UIMessage } from 'ai';
 import { z } from 'zod';
-import { callMcpTool } from '../../../lib/server';
+import { callMcpTool, isReadOnlyMcpTool, readOnlyApiRequest, retryReadOnlyMcpTool } from '../../../lib/server';
 import { canPlaceAfterNextUserMessage } from '../../../lib/confirmation';
 import { needsClarification } from '../../../lib/clarification';
 import { retryRateLimited } from '../../../lib/retry';
@@ -47,7 +47,7 @@ export async function POST(request: Request) {
   const apiBase = process.env.API_BASE_URL ?? 'http://localhost:3000';
   let profileContext = '';
   try {
-    const profileResponse = await fetch(`${apiBase}/api/profile`, { headers: { authorization: `Bearer ${token}` }, cache: 'no-store' });
+    const profileResponse = await readOnlyApiRequest('/api/profile', token);
     if (profileResponse.ok) {
       const profile = await profileResponse.json() as { user?: { city?: string; diet?: string; allergens?: string[]; budget?: number; address?: string; lat?: number; lng?: number } };
       const user = profile.user;
@@ -55,7 +55,9 @@ export async function POST(request: Request) {
     }
   } catch { /* MCP still enforces the profile server-side. */ }
 
-  const mcp = <T>(name: string, args: Record<string, unknown> = {}) => retryRateLimited(name, () => callMcpTool<T>(token, name, args));
+  const mcp = <T>(name: string, args: Record<string, unknown> = {}) => isReadOnlyMcpTool(name)
+    ? retryReadOnlyMcpTool<T>(token, name, args)
+    : retryRateLimited(name, () => callMcpTool<T>(token, name, args));
   const googleProvider = createGoogleGenerativeAI({ apiKey: process.env.LLM_API_KEY });
   const result = streamText({
     model: googleProvider('gemini-3.5-flash-lite'),

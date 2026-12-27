@@ -41,7 +41,8 @@ None. The 25-intent pre/post runs were blocked entirely by Gemini connectivity a
 - **B18 Medium:** Budget was ignored by default. The profile budget is now the default price limit.
 - **B19 High:** Genie lacked saved profile context. The server loads and injects authenticated profile constraints; MCP/API still enforce them.
 - **B20 High:** Signup could save Bengaluru coordinates for another city. Supported city coordinates are normalized server-side.
-- **B21 Medium:** Profile updates lacked regression coverage. Supported fields and city-coordinate updates are validated and tested.
+- **B21 Medium:** Profile updates sent immutable `id` and `email` fields, which the API rejected. Profile saves now send only editable profile fields, update coordinates when the city changes, show success/errors under the profile form, and include regression coverage.
+- **B29 Medium:** Sleeping API/MCP services could expose raw HTML or gateway errors. Read-only calls now show `Waking up the server, please wait...` and retry with backoff for up to 60 seconds; cart mutations and order placement are never automatically retried.
 - **B22 Medium:** Cart-load failure replaced the cart with empty state. Previous cart state is preserved and an error is shown.
 - **B23 Low:** Cart items fell back to generic “Dish”. Cart responses now include dish and restaurant names.
 - **B24 High:** Old account UI state could survive login. Login/logout clears chat and cart UI state and uses the authenticated chat id.

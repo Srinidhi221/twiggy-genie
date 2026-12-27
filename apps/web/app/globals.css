@@ -88,3 +88,7 @@ button { cursor: pointer; }
 .switch-auth { margin-top: 20px; padding: 0; border: 0; color: var(--leaf); background: transparent; font-size: 13px; font-weight: 800; }
 @media (max-width: 900px) { .shell { grid-template-columns: 1fr; padding: 12px; } .panel { position: static; } .main { min-height: 70vh; } .auth-page { grid-template-columns: 1fr; } .auth-story { padding: 35px 28px; } .food-orbit { min-height: 170px; margin: 22px 0 10px; } .food-orbit strong { font-size: 27px; } }
 @media (max-width: 520px) { .header { padding: 20px; } .header p { max-width: 180px; } .messages { padding: 20px; } .composer { margin: 0 20px 20px; } .auth-card { width: calc(100% - 24px); margin: 12px auto; padding: 25px 20px; } .auth-story { padding: 28px 20px; } .auth-story > p { margin-bottom: 16px; } .food-orbit { min-height: 140px; } .food-orbit span { width: 48px; height: 48px; font-size: 21px; } }
+.profile-form { padding: 18px 30px; border-bottom: 1px solid var(--line); }
+.profile-success, .profile-error { margin: 0; padding: 10px 12px; border-radius: 10px; }
+.profile-success { color: var(--leaf-dark); background: #e7f5ed; }
+.profile-error { color: var(--danger); background: var(--danger-bg); }

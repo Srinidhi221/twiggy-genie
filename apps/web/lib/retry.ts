@@ -11,7 +11,7 @@ export async function retryRateLimited<T>(
   sleep: (milliseconds: number) => Promise<void> = (milliseconds) => new Promise((resolve) => setTimeout(resolve, milliseconds)),
   maxRetries = DEFAULT_RETRIES,
 ): Promise<T> {
-  const allowedRetries = operationName === 'place_order' ? 0 : maxRetries;
+  const allowedRetries = operationName === 'place_order' || operationName === 'add_to_cart' ? 0 : maxRetries;
   for (let attempt = 0; ; attempt += 1) {
     try {
       return await operation();
