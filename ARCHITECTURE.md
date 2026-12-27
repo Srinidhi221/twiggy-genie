@@ -80,3 +80,20 @@ After a successful `place_order`, the web route stops the model loop and renders
 - `API_BASE_URL`, `MCP_BASE_URL`, and `LLM_API_KEY` are server-side web configuration.
 - `CORS_ORIGIN` must contain the deployed web origin.
 - `/health` is used for Render health checks.
+
+## Data model
+
+Defined in `packages/db`.
+
+```text
+users        1-n carts, order_previews, orders
+restaurants  1-n dishes
+carts        1-n cart_items   (each refers to a dish)
+orders       1-n order_items  (each refers to a dish)
+```
+
+## Trade-offs
+
+- The MCP server reuses the API code: one set of rules, but both must be redeployed together.
+- Order status is derived from the time since placement: it survives restarts, but is only a simulation.
+- Free hosting: no cost, but idle services have cold starts.
