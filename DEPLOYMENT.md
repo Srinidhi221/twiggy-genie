@@ -5,7 +5,7 @@ The API and MCP services are deployed as separate Render Web Services. The Next.
 ## Render API service
 
 - Root directory: leave blank (repository root; the service needs `packages/db`)
-- Build command: `cd apps/api && npm install && npm run build`
+- Build command: `cd packages/db && npm install --include=dev && npm run build && cd ../../apps/api && npm install --include=dev && npm run build`
 - Start command: `cd apps/api && npm start`
 - Health check path: `/health`
 - Environment variables: `DATABASE_URL`, `JWT_SECRET`, `CORS_ORIGIN`
@@ -14,7 +14,7 @@ The API and MCP services are deployed as separate Render Web Services. The Next.
 ## Render MCP service
 
 - Root directory: leave blank (repository root; the service needs `packages/db`)
-- Build command: `cd apps/mcp && npm install && npm run build`
+- Build command: `cd packages/db && npm install --include=dev && npm run build && cd ../../apps/mcp && npm install --include=dev && npm run build`
 - Start command: `cd apps/mcp && npm start`
 - Health check path: `/health`
 - Environment variables: `DATABASE_URL`, `JWT_SECRET`, `CORS_ORIGIN`

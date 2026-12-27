@@ -46,9 +46,9 @@ export function canPlaceAfterNextUserMessage(messages: ConfirmationMessage[], co
   if (requiresExtraConfirmation && !/\b(total|2000|extra confirmation|rupees|rs|₹)\b/.test(text)) return false;
   const clearConfirmation = new Set([
     'yes', 'yes please', 'yes confirm', 'yes confirm and place', 'yes confirm and place the order', 'yes confirm and place it',
-    'yes place order', 'yes place the order', 'yes place it', 'confirm order', 'confirm the order', 'confirm and place order',
-    'confirm and place the order', 'confirm and place it', 'place order', 'place the order', 'place it', 'proceed with order',
-    'proceed with the order', 'proceed with it', 'go ahead and place order', 'go ahead and place the order', 'go ahead and place it', 'do it',
+    'yes place order', 'yes place the order', 'yes place this order', 'yes place it', 'confirm order', 'confirm the order', 'confirm and place order',
+    'confirm and place the order', 'confirm and place this order', 'confirm and place it', 'place order', 'place the order', 'place this order', 'place it', 'proceed with order',
+    'proceed with the order', 'proceed with this order', 'proceed with it', 'go ahead and place order', 'go ahead and place the order', 'go ahead and place this order', 'go ahead and place it', 'do it',
   ]).has(text);
   return clearConfirmation || (requiresExtraConfirmation && /^(yes )?(i )?confirm the total( of .+)?$/.test(text));
 }

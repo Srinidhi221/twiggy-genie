@@ -29,5 +29,8 @@ export function normalizeAllergen(value: string): Allergen {
 }
 
 export function normalizeAllergens(values: readonly string[]): Allergen[] {
-  return [...new Set(values.map(normalizeAllergen))];
+  return [...new Set(values.filter((value) => {
+    const key = value.trim().toLowerCase().replace(/\s+/g, ' ');
+    return key !== 'none' && key !== 'no allergy' && key !== 'no allergies' && key !== 'no known allergies';
+  }).map(normalizeAllergen))];
 }

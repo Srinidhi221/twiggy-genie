@@ -15,6 +15,16 @@ export async function apiRequest(path: string, token: string | undefined, init: 
   return fetch(`${apiBaseUrl}${path}`, { ...init, headers, cache: 'no-store' });
 }
 
+export async function readJsonResponse(response: Response): Promise<Record<string, unknown>> {
+  const body = await response.text();
+  if (!body.trim()) return { error: `The API returned an empty response (${response.status}). Check that the API service is running.` };
+  try {
+    return JSON.parse(body) as Record<string, unknown>;
+  } catch {
+    return { error: `The API returned an invalid response (${response.status}). Check the API service logs.` };
+  }
+}
+
 export async function callMcpTool<T>(token: string, name: string, args: Record<string, unknown> = {}): Promise<T> {
   const transport = new StreamableHTTPClientTransport(new URL('/mcp', mcpBaseUrl), {
     requestInit: { headers: { Authorization: `Bearer ${token}` } },

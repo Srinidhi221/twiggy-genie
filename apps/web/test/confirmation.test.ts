@@ -14,6 +14,7 @@ test('blocks placement without a preview or in the same turn', () => {
 
 test('allows only one explicit positive next user confirmation', () => {
   assert.equal(canPlaceAfterNextUserMessage([preview, { role: 'user', parts: [{ type: 'text', text: 'Yes, confirm and place it.' }] }], id), true);
+  assert.equal(canPlaceAfterNextUserMessage([preview, { role: 'user', parts: [{ type: 'text', text: 'place this order' }] }], id), true);
   assert.equal(canPlaceAfterNextUserMessage([preview, { role: 'user', parts: [{ type: 'text', text: 'No, do not place it.' }] }], id), false);
   assert.equal(canPlaceAfterNextUserMessage([preview, { role: 'user', parts: [{ type: 'text', text: 'What is the ETA?' }] }], id), false);
   assert.equal(canPlaceAfterNextUserMessage([preview, { role: 'user', parts: [{ type: 'text', text: 'Yes.' }] }, { role: 'user', parts: [{ type: 'text', text: 'Actually cancel.' }] }], id), false);
