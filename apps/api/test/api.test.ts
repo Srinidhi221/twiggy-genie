@@ -72,6 +72,33 @@ test('sign up, get profile, update profile, and log in', async () => {
   assert.ok(login.body.token);
 });
 
+test('normalizes allergen case, plurals, synonyms, and duplicate values across profile flows', async () => {
+  const app = createApp({ repository: testRepository(), jwtSecret: 'test-secret-that-is-long-enough' });
+  const signup = await request(app).post('/api/auth/signup').send({
+    email: 'allergens@example.com', password: 'password123', ...profile,
+    allergens: [' Peanuts ', 'soya', 'tree nuts', 'eggs', 'peanut'],
+  });
+  assert.equal(signup.status, 201);
+  assert.deepEqual(signup.body.user.allergens, ['peanut', 'soy', 'tree_nut', 'egg']);
+
+  const update = await request(app).patch('/api/profile').set('Authorization', `Bearer ${signup.body.token}`).send({ allergens: ['MILK', 'groundnuts'] });
+  assert.equal(update.status, 200);
+  assert.deepEqual(update.body.user.allergens, ['dairy', 'peanut']);
+
+  const evalToken = await request(app).post('/api/eval/token').send({ diet: 'veg', allergens: ['WHEATS', 'CASHEWS'], city: 'Bengaluru', budget: 500 });
+  assert.equal(evalToken.status, 201);
+  const evalProfile = await request(app).get('/api/profile').set('Authorization', `Bearer ${evalToken.body.token}`);
+  assert.deepEqual(evalProfile.body.user.allergens, ['gluten', 'tree_nut']);
+});
+
+test('rejects unknown allergens with a clear message', async () => {
+  const app = createApp({ repository: testRepository(), jwtSecret: 'test-secret-that-is-long-enough' });
+  const response = await request(app).post('/api/auth/signup').send({ ...profile, email: 'unknown-allergen@example.com', password: 'password123', allergens: ['kiwi'] });
+  assert.equal(response.status, 400);
+  assert.match(response.body.details[0].message, /Unknown allergen "kiwi"/);
+  assert.match(response.body.details[0].message, /Supported allergens/);
+});
+
 test('rejects invalid input and protected requests without a token', async () => {
   const app = createApp({ repository: testRepository(), jwtSecret: 'test-secret-that-is-long-enough' });
   const invalid = await request(app).post('/api/auth/signup').send({ email: 'bad', password: 'short' });

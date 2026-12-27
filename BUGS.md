@@ -1,5 +1,9 @@
 # BUGS
 
+## Fixed: allergen matching was exact-string only
+
+Allergens are now normalized to a canonical set on signup, profile updates, evaluation-token creation, profile reads for legacy users, and every dish eligibility check. Case differences, plurals, and common synonyms such as `peanuts`/`groundnuts` and `soya` are handled consistently; unknown allergens return a clear validation error.
+
 ## How to use this file (for the coding agent)
 
 - Suspected bugs must be reproduced with a failing test before fixing.

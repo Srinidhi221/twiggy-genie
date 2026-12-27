@@ -83,7 +83,9 @@ async function appWithCommerce() {
 }
 
 test('search and menu enforce diet, allergens, filters, and ETA', async () => {
-  const { app, token } = await appWithCommerce();
+  const { app, token, commerce } = await appWithCommerce();
+  // Dish checks normalize legacy/case-variant dish labels as well as profiles.
+  commerce.dishes[1].allergens = ['PEANUTS'];
   const search = await request(app).get('/api/search?city=Bengaluru&vegType=veg&maxEta=20').set('Authorization', `Bearer ${token}`);
   assert.equal(search.status, 200);
   assert.deepEqual(search.body.dishes.map((dish: DishRecord) => dish.id), ['D0001']);

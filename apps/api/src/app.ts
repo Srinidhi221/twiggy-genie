@@ -10,11 +10,12 @@ import { commerceErrorHandler, commerceRouter } from './commerce-routes.js';
 import { corsMiddleware } from './cors.js';
 import { evalTokenSchema, loginSchema, profilePatchSchema, signupSchema } from './validation.js';
 import type { Profile, UserRepository } from './types.js';
+import { UnknownAllergenError, normalizeAllergens } from './allergens.js';
 
 export type AppOptions = { repository?: UserRepository; jwtSecret?: string; commerceRepository?: Parameters<typeof commerceRouter>[0]; corsOrigins?: string };
 
 function publicUser(user: { id: string; email: string; profile: Profile }) {
-  return { id: user.id, email: user.email, ...user.profile };
+  return { id: user.id, email: user.email, ...user.profile, allergens: normalizeAllergens(user.profile.allergens) };
 }
 
 function parseBody<T>(schema: { parse(input: unknown): T }, body: unknown): T {
@@ -118,6 +119,10 @@ export function createApp(options: AppOptions = {}) {
   app.use((error: unknown, _req: Request, res: Response, _next: unknown) => {
     if (error instanceof ZodError) {
       res.status(400).json({ error: 'Invalid input', details: error.issues.map(({ path, message }) => ({ path, message })) });
+      return;
+    }
+    if (error instanceof UnknownAllergenError) {
+      res.status(422).json({ error: error.message });
       return;
     }
     if (error instanceof SyntaxError) {

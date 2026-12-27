@@ -1,5 +1,6 @@
 import crypto from 'node:crypto';
 import type { CommerceRepository, CommerceUser, CartRecord, CartSnapshot, DishRecord, OrderRecord, OrderStatus, RestaurantRecord } from './commerce-types.js';
+import { normalizeAllergens } from './allergens.js';
 
 const TRAVEL_SPEED_KMH = 25;
 const PREVIEW_TTL_MS = 10 * 60 * 1000;
@@ -25,8 +26,8 @@ function permittedDish(user: CommerceUser, dish: DishRecord): boolean {
     || (user.profile.diet === 'eggetarian' && dish.vegType !== 'nonveg')
     || (user.profile.diet === 'veg' && dish.vegType === 'veg')
     || (user.profile.diet === 'jain' && dish.vegType === 'veg' && dish.jainFriendly);
-  const allergens = new Set(user.profile.allergens.map((item) => item.toLowerCase()));
-  return dietAllowed && !dish.allergens.some((item) => allergens.has(item.toLowerCase()));
+  const allergens = new Set(normalizeAllergens(user.profile.allergens));
+  return dietAllowed && !normalizeAllergens(dish.allergens).some((item) => allergens.has(item));
 }
 
 function snapshot(cart: CartRecord): CartSnapshot {

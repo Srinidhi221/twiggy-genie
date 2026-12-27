@@ -1,5 +1,6 @@
 import { db, eq, users } from '@twiggy-genie/db';
 import type { Profile, ProfilePatch, UserRecord, UserRepository } from './types.js';
+import { normalizeAllergens } from './allergens.js';
 
 function toUser(row: typeof users.$inferSelect): UserRecord {
   return {
@@ -12,7 +13,7 @@ function toUser(row: typeof users.$inferSelect): UserRecord {
       lng: row.lng,
       city: row.city,
       diet: row.diet,
-      allergens: row.allergens,
+      allergens: normalizeAllergens(row.allergens),
       budget: row.budget,
     },
   };
@@ -24,6 +25,7 @@ export const userRepository: UserRepository = {
       email: input.email,
       passwordHash: input.passwordHash,
       ...input.profile,
+      allergens: normalizeAllergens(input.profile.allergens),
     }).returning();
     return toUser(row);
   },
@@ -39,7 +41,7 @@ export const userRepository: UserRepository = {
   },
 
   async updateProfile(id, patch: ProfilePatch) {
-    const [row] = await db.update(users).set({ ...patch, updatedAt: new Date() }).where(eq(users.id, id)).returning();
+    const [row] = await db.update(users).set({ ...patch, ...(patch.allergens ? { allergens: normalizeAllergens(patch.allergens) } : {}), updatedAt: new Date() }).where(eq(users.id, id)).returning();
     return row ? toUser(row) : null;
   },
 };

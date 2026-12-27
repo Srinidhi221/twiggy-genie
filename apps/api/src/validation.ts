@@ -1,8 +1,15 @@
 import { z } from 'zod';
 import { DIETS } from './types.js';
+import { UnknownAllergenError, normalizeAllergens } from './allergens.js';
 
 const city = z.string().trim().min(2).max(100);
-const allergens = z.array(z.string().trim().min(1).max(50)).max(30);
+const allergens = z.array(z.string().trim().min(1).max(50)).max(30).superRefine((values, ctx) => {
+  values.forEach((value, index) => {
+    try { normalizeAllergens([value]); } catch (error) {
+      if (error instanceof UnknownAllergenError) ctx.addIssue({ code: z.ZodIssueCode.custom, path: [index], message: error.message });
+    }
+  });
+}).transform((values) => normalizeAllergens(values));
 const profileFields = {
   address: z.string().trim().min(3).max(500),
   lat: z.number().finite().min(-90).max(90),
