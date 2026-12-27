@@ -23,6 +23,9 @@ button { cursor: pointer; }
 .header { padding: 23px 28px 19px; border-bottom: 1px solid var(--line); display: flex; justify-content: space-between; align-items: center; gap: 20px; }
 .header h1 { margin: 0; color: var(--leaf-dark); font-size: 31px; letter-spacing: -.05em; }
 .header p { margin: 6px 0 0; color: var(--muted); font-size: 14px; }
+.header-actions { display: flex; align-items: center; gap: 8px; }
+.header-actions button { border: 1px solid var(--line); border-radius: 10px; padding: 10px 13px; color: var(--leaf-dark); background: #fffaf2; font-weight: 700; }
+.header-actions .logout-button { color: var(--tomato); background: transparent; }
 .header > button, .panel > button { border: 1px solid var(--line); border-radius: 10px; padding: 10px 13px; color: var(--leaf-dark); background: #fffaf2; font-weight: 700; }
 .messages { flex: 1; min-width: 0; padding: 25px 30px; overflow-y: auto; overflow-x: hidden; display: flex; flex-direction: column; gap: 14px; }
 .message { max-width: 82%; padding: 13px 16px; border-radius: 17px; white-space: pre-wrap; line-height: 1.48; }
@@ -32,6 +35,12 @@ button { cursor: pointer; }
 .tool summary { padding: 10px 13px; cursor: pointer; font-weight: 700; }
 .tool pre { margin: 0; padding: 0 13px 12px; white-space: pre-wrap; overflow-wrap: anywhere; word-break: break-word; }
 .tool-details { padding: 0 13px 12px; overflow-wrap: anywhere; word-break: break-word; }
+.confirmation-actions { display: grid; gap: 5px; width: min(82%, 620px); margin-top: 9px; padding: 15px; border: 1px solid #edcf85; border-radius: 13px; background: #fff8e8; color: #5d513b; }
+.confirmation-actions strong { font-size: 14px; }
+.confirmation-actions span { color: #806e55; font-size: 12px; }
+.confirmation-actions > div { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 7px; }
+.confirmation-actions button { padding: 10px 13px; border: 0; border-radius: 9px; color: white; background: var(--leaf); font-weight: 800; cursor: pointer; }
+.confirmation-actions .secondary-action { color: var(--leaf-dark); background: #fffdf8; border: 1px solid var(--line); }
 .composer { display: flex; gap: 10px; margin: 0 28px 24px; padding: 7px; border: 1px solid var(--line); border-radius: 15px; background: #fffaf4; }
 .composer input { flex: 1; min-width: 0; border: 0; outline: 0; padding: 12px 10px; background: transparent; }
 .composer button, .primary { border: 0; border-radius: 11px; padding: 12px 17px; color: white; background: var(--tomato); font-weight: 800; }
