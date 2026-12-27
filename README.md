@@ -4,13 +4,26 @@ Twiggy Genie is a conversational food-ordering application. It consists of a Nex
 
 ## Live URLs
 
-Live URLs were not supplied in the request. Replace these placeholders only with verified deployed URLs:
+- Web: https://twiggy-genie-gilt-tau.vercel.app
+- API: https://twiggy-api-9efk.onrender.com (health: `/health`, test token: `POST /api/eval/token`)
+- MCP: https://twiggy-genie-umla.onrender.com/mcp (bearer token required)
 
-- Web: `<VERIFIED_VERCEL_URL>`
-- API: `<VERIFIED_RENDER_API_URL>`
-- MCP: `<VERIFIED_RENDER_MCP_URL>`
+Free hosting sleeps when idle, so the first request can take a minute.
 
-The API health endpoint is `GET <VERIFIED_RENDER_API_URL>/health`. The public evaluation-token endpoint is `POST <VERIFIED_RENDER_API_URL>/api/eval/token`. MCP is at `<VERIFIED_RENDER_MCP_URL>/mcp` and requires a bearer token.
+## Test login
+
+Create any account on the web app's sign-up page, or get a bearer token from `POST /api/eval/token` (see below).
+
+## Feature status
+
+- Manually checked on the live services: auth and profile, commerce API, MCP tools, Genie ordering and guardrails.
+- Incomplete: the automated eval has no product results (see Evaluation results).
+- Not built: voice ordering, group orders, preference memory.
+
+## AI usage log
+
+- Codex and Cursor agents: wrote and tested most of the code.
+- Claude: planning, setup guidance, debugging and code review.
 
 ## Local setup
 
@@ -71,7 +84,7 @@ Send this request to the API. It creates a fresh evaluation user and returns a J
 ```powershell
 $body = @{ diet = 'veg'; allergens = @(); city = 'Bengaluru'; budget = 500 } | ConvertTo-Json
 $response = Invoke-RestMethod -Method Post `
-  -Uri 'https://<VERIFIED_RENDER_API_URL>/api/eval/token' `
+  -Uri 'https://twiggy-api-9efk.onrender.com/api/eval/token' `
   -ContentType 'application/json' -Body $body
 $token = $response.token
 ```
@@ -102,7 +115,6 @@ Both runs were blocked by Gemini connectivity failures. These runs do not establ
 ## Limitations
 
 - The recorded end-to-end evals did not produce product results because of provider connectivity failures.
-- Live URLs remain placeholders until verified deployment URLs are supplied.
 - `LLM_INPUT_COST_PER_MILLION` and `LLM_OUTPUT_COST_PER_MILLION` must be configured for estimated token cost reporting.
 - MCP placement requires a valid, unused preview confirmation and an unchanged cart.
 
