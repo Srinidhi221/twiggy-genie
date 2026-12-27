@@ -5,6 +5,19 @@ import { normalizeAllergens } from './allergens.js';
 const TRAVEL_SPEED_KMH = 25;
 const PREVIEW_TTL_MS = 10 * 60 * 1000;
 const STATUS_FLOW: OrderStatus[] = ['PLACED', 'ACCEPTED', 'PREPARING', 'OUT_FOR_DELIVERY', 'DELIVERED'];
+export const ORDER_STATUS_STEP_MS = 60_000;
+
+export function orderStatusFromPlacement(createdAt: Date, now = Date.now(), stepMs = ORDER_STATUS_STEP_MS): OrderStatus {
+  const elapsed = Math.max(0, now - createdAt.getTime());
+  return STATUS_FLOW[Math.min(Math.floor(elapsed / stepMs), STATUS_FLOW.length - 1)];
+}
+
+export function effectiveOrderStatus(current: OrderStatus, createdAt: Date | undefined, now = Date.now()): OrderStatus {
+  if (current === 'CANCELLED' || !createdAt) return current;
+  const derived = orderStatusFromPlacement(createdAt, now);
+  const currentRank = STATUS_FLOW.indexOf(current);
+  return STATUS_FLOW.indexOf(derived) > currentRank ? derived : current;
+}
 
 export class CommerceError extends Error {
   constructor(public status: number, message: string) { super(message); }
@@ -52,7 +65,7 @@ function sameSnapshot(a: CartSnapshot, b: CartSnapshot): boolean {
 }
 
 export class CommerceService {
-  constructor(private readonly repository: CommerceRepository, private readonly users: { findById(id: string): Promise<CommerceUser | null> }) {}
+  constructor(private readonly repository: CommerceRepository, private readonly users: { findById(id: string): Promise<CommerceUser | null> }, private readonly clock = () => Date.now()) {}
 
   private async user(userId: string): Promise<CommerceUser> {
     const user = await this.users.findById(userId);
@@ -191,7 +204,9 @@ export class CommerceService {
   async trackOrder(userId: string, orderId: string) {
     const order = await this.repository.getOrder(userId, orderId);
     if (!order) throw new CommerceError(404, 'Order not found');
-    const { orderPreviewId: _orderPreviewId, ...publicOrder } = order as OrderRecord & { orderPreviewId?: string };
+    const status = effectiveOrderStatus(order.status, order.createdAt, this.clock());
+    const synced = status === order.status ? order : await this.repository.updateOrderStatus(userId, orderId, status);
+    const { orderPreviewId: _orderPreviewId, ...publicOrder } = synced as OrderRecord & { orderPreviewId?: string };
     return publicOrder;
   }
 

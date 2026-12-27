@@ -79,6 +79,7 @@ export type OrderRecord = {
   lat: number;
   lng: number;
   items: OrderItemRecord[];
+  createdAt?: Date;
 };
 
 export type CommerceRepository = {

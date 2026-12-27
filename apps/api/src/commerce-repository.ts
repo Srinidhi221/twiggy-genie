@@ -82,7 +82,7 @@ export const commerceRepository: CommerceRepository = {
     const [order] = await db.select().from(orders).where(and(eq(orders.id, orderId), eq(orders.userId, userId))).limit(1);
     if (!order) return null;
     const items = await db.select().from(orderItems).where(eq(orderItems.orderId, order.id));
-    return { id: order.id, userId: order.userId, restaurantId: order.restaurantId!, status: order.status as OrderStatus, total: order.total, address: order.address, lat: order.lat, lng: order.lng, items: items.map((item): OrderItemRecord => ({ id: item.id, dishId: item.dishId, quantity: item.quantity, unitPrice: item.unitPrice, status: item.status as OrderStatus })) };
+    return { id: order.id, userId: order.userId, restaurantId: order.restaurantId!, status: order.status as OrderStatus, total: order.total, address: order.address, lat: order.lat, lng: order.lng, createdAt: order.createdAt, items: items.map((item): OrderItemRecord => ({ id: item.id, dishId: item.dishId, quantity: item.quantity, unitPrice: item.unitPrice, status: item.status as OrderStatus })) };
   },
   async updateOrderStatus(userId, orderId, status) {
     const [order] = await db.update(orders).set({ status, updatedAt: new Date() }).where(and(eq(orders.id, orderId), eq(orders.userId, userId))).returning();
